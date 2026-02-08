@@ -1,0 +1,49 @@
+# Credenziali
+.env
+
+# Virtual environment
+.venv/
+
+# Database
+*.db
+*.db-journal
+
+# Dati runtime
+letture/
+logs/
+
+# Output generati
+*.xlsx
+*.png
+daily_report.png
+analisi_*.png
+reports/
+test_reports/
+backups/
+
+# File temporanei
+*.json
+!config.yaml
+nul
+output.txt
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# MQTT password file
+.mqtt_passw
+
+# OS
+Thumbs.db
+.DS_Store

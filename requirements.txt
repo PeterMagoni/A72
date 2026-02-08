@@ -1,0 +1,40 @@
+# Solarnet Monitoring System - Dependencies
+# Python 3.13+
+
+# --- Core ---
+pymodbus>=3.11.0
+paho-mqtt>=2.1.0
+amqtt>=0.11.3
+
+# --- Data & Analysis ---
+pandas>=2.2.0
+openpyxl>=3.1.0
+numpy>=1.26.0
+
+# --- PV Modeling ---
+pvlib>=0.11.0
+pvanalytics>=0.2.0
+
+# --- Visualization ---
+matplotlib>=3.9.0
+
+# --- HTTP ---
+requests>=2.31.0
+
+# --- Configuration ---
+python-dotenv>=1.0.0
+pyyaml>=6.0
+
+# --- Web Dashboard (Fase 4) ---
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+websockets>=13.0
+jinja2>=3.1.0
+
+# --- Advanced Analytics (Fase 3) ---
+scipy>=1.13.0
+scikit-learn>=1.5.0
+# rdtools-nrel>=2.2.0  # opzionale: degradation analysis
+
+# --- Resilienza (Fase 5) ---
+apscheduler>=3.10.0

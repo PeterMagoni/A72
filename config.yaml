@@ -1,0 +1,88 @@
+# ============================================
+# Solarnet Monitoring System - Configurazione
+# ============================================
+
+# Parametri Impianto
+plant:
+  name: "Solarnet Bergamo"
+  latitude: 45.6983
+  longitude: 9.6773
+  altitude: 249
+  tilt: 30
+  azimuth: 180  # 180 = Sud
+
+# Configurazione Inverter
+inverters:
+  Inverter_2:
+    kwp: 8.0
+    model: "SUN2000-8KTL"
+  Inverter_8:
+    kwp: 36.0
+    model: "SUN2000-36KTL"
+
+default_kwp: 6.0
+
+# Modbus TCP
+modbus:
+  host: "192.168.6.201"
+  port: 502
+  timeout: 1.2
+  retries: 0
+  device_ids: [10, 2, 8]
+
+# MQTT
+mqtt:
+  enabled: true
+  broker: "127.0.0.1"
+  port: 1883
+  topic_base: "solarnet/telemetry"
+  embedded_broker: true
+
+# CCI (Controllore Centrale Impianto - Selta)
+cci:
+  topic: "Selta/#"
+  broker: "192.168.6.77"
+
+# IEC 60870-5-104 (placeholder)
+iec104:
+  enabled: false
+  port: 2404
+
+# Storage
+storage:
+  database: "solar_monitor.db"
+  json_dir: "letture"
+  excel_file: "solar_monitor.xlsx"
+  logs_dir: "logs"
+
+# Soglie di Allarme
+thresholds:
+  string_imbalance: 0.20      # 20% differenza correnti
+  insulation_min: 0.5          # MegaOhm
+  pr_anomaly_max: 140          # % PR massimo prima di segnalare anomalia
+  min_power_for_analysis: 100  # Watt minimi per considerare dati validi
+  min_ghi_daytime: 50          # W/m2 minimo per ore diurne
+  sentinel_current_max: 25.0   # A, sopra questo valore = lettura Modbus invalida
+  string_sensitivity_decline_pct: 10.0  # % calo sensitivity vs baseline per alert
+  string_sensitivity_zscore: 2.0        # z-score per anomalia cross-stringa
+
+# Monitoraggio
+monitoring:
+  interval: 30         # secondi tra poll
+  night_start: 17      # ora inizio notte (pausa polling)
+  night_end: 7         # ora fine notte
+  report_hour: 21      # ora invio report serale
+
+# Logging
+logging:
+  level: "INFO"        # DEBUG, INFO, WARNING, ERROR
+  file: "logs/solarnet.log"
+  max_bytes: 5242880   # 5 MB
+  backup_count: 5
+  format: "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+
+# Data Retention
+retention:
+  json_compress_days: 7   # comprimi JSON dopo N giorni
+  json_delete_days: 90    # elimina JSON dopo N giorni
+  db_backup_enabled: true

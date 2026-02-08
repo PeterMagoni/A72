@@ -1,0 +1,1 @@
+"""Solarnet Web Dashboard API."""
