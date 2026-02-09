@@ -128,7 +128,8 @@ def decode_ascii(registers: list[int]) -> str:
 
 def is_invalid(val: int, count: int) -> bool:
     if count == 1:
-        return val in (0xFFFF, 0x7FFF)
+        # 0xFFFF = 65535, 0xFFFE = 65534, 0x8000 = 32768, 0x7FFF = 32767
+        return val in (0xFFFF, 0xFFFE, 0x8000, 0x7FFF)
     if count == 2:
         return val in (0xFFFFFFFF, 0x80000000)
     return False

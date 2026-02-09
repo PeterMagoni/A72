@@ -24,14 +24,17 @@ CREATE TABLE IF NOT EXISTS power_logs (
     yield_daily REAL,
     expected_p REAL,
     insulation REAL,
-    pv1_i REAL,
-    pv2_i REAL,
-    pv3_i REAL,
-    pv4_i REAL,
-    pv5_i REAL,
-    pv6_i REAL,
-    pv7_i REAL,
-    pv8_i REAL,
+    ghi REAL,
+    dni REAL,
+    dhi REAL,
+    pv1_i REAL, pv1_v REAL,
+    pv2_i REAL, pv2_v REAL,
+    pv3_i REAL, pv3_v REAL,
+    pv4_i REAL, pv4_v REAL,
+    pv5_i REAL, pv5_v REAL,
+    pv6_i REAL, pv6_v REAL,
+    pv7_i REAL, pv7_v REAL,
+    pv8_i REAL, pv8_v REAL,
     PRIMARY KEY (timestamp, device)
 )
 """
@@ -43,6 +46,10 @@ PARAMS_MAP = {
     "Device_Status": "status",
     "Daily_Yield": "yield_daily",
     "Insulation_Resistance": "insulation",
+    "GHI_Irradiance": "ghi",
+    "DNI_Irradiance": "dni",
+    "DHI_Irradiance": "dhi",
+    "Ambient_Temp": "temp_ambient",
     "PV1_Current": "pv1_i", "PV1_Voltage": "pv1_v",
     "PV2_Current": "pv2_i", "PV2_Voltage": "pv2_v",
     "PV3_Current": "pv3_i", "PV3_Voltage": "pv3_v",
@@ -59,7 +66,10 @@ PARAMS_MAP = {
 DB_COLS = [
     "timestamp", "device", "power_ac", "power_dc", "temp_inv",
     "status", "yield_daily", "expected_p", "insulation",
-    "pv1_i", "pv2_i", "pv3_i", "pv4_i", "pv5_i", "pv6_i", "pv7_i", "pv8_i",
+    "ghi", "dni", "dhi",
+    "pv1_i", "pv1_v", "pv2_i", "pv2_v", "pv3_i", "pv3_v",
+    "pv4_i", "pv4_v", "pv5_i", "pv5_v", "pv6_i", "pv6_v",
+    "pv7_i", "pv7_v", "pv8_i", "pv8_v",
 ]
 
 
@@ -77,8 +87,17 @@ class Storage:
                 conn.execute(DB_SCHEMA)
                 # Migrate existing DB: add missing pv columns
                 existing = {row[1] for row in conn.execute("PRAGMA table_info(power_logs)")}
-                for i in range(3, 9):
-                    col = f"pv{i}_i"
+                
+                # PV Strings
+                for i in range(1, 9):
+                    for suffix in ['i', 'v']:
+                        col = f"pv{i}_{suffix}"
+                        if col not in existing:
+                            conn.execute(f"ALTER TABLE power_logs ADD COLUMN {col} REAL")
+                            logger.info("DB migrated: added column %s", col)
+                
+                # Weather
+                for col in ['ghi', 'dni', 'dhi']:
                     if col not in existing:
                         conn.execute(f"ALTER TABLE power_logs ADD COLUMN {col} REAL")
                         logger.info("DB migrated: added column %s", col)

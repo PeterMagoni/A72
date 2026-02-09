@@ -637,12 +637,26 @@ class SolarPerformanceAnalyzer:
             return
 
         # Preparazione dati meteo
-        ghi_col = "GHI_Irradiance" if "GHI_Irradiance" in self.df_weather.columns else None
+        ghi_col = None
+        for col in ["GHI_Irradiance", "shortwave_radiation", "ghi"]:
+            if col in self.df_weather.columns:
+                ghi_col = col
+                break
+        
         if ghi_col is None:
             return
 
-        weather = self.df_weather[[ghi_col]].rename(columns={ghi_col: "ghi"}).copy()
-        weather = weather[weather["ghi"] > 0].dropna()
+        weather = self.df_weather.copy()
+        weather = weather.rename(columns={
+            ghi_col: "ghi",
+            "DNI_Irradiance": "dni_obs",
+            "DHI_Irradiance": "dhi_obs",
+            "direct_radiation": "dir_hor_obs",
+            "diffuse_radiation": "dhi_obs"
+        })
+        
+        # Filtra solo ghi > 0
+        weather = weather[weather["ghi"] > 0]
         if weather.empty:
             return
 
@@ -655,15 +669,25 @@ class SolarPerformanceAnalyzer:
             weather.index, method="nearest", tolerance=pd.Timedelta("5min")
         ).dropna()
         weather = weather.loc[solpos_aligned.index]
+        zenith = solpos_aligned["apparent_zenith"]
 
         if weather.empty:
             return
 
-        zenith = solpos_aligned["apparent_zenith"]
-        airmass = solpos_aligned["airmass_relative"]
+        # Calcola DNI da direct_horizontal se presente
+        if "dir_hor_obs" in weather.columns and "dni_obs" not in weather.columns:
+            weather["dni_obs"] = weather["dir_hor_obs"] / np.cos(np.radians(zenith))
+            weather["dni_obs"] = weather["dni_obs"].clip(lower=0, upper=1360)
 
         # ── Decomposizione multipla ──────────────────────────────────
         decomp_results = {}
+        
+        # Se abbiamo gia DNI/DHI osservati, li usiamo come modello "observed"
+        if "dni_obs" in weather.columns and "dhi_obs" in weather.columns:
+            decomp_results["measured"] = pd.DataFrame({
+                "dni": weather["dni_obs"],
+                "dhi": weather["dhi_obs"]
+            }, index=weather.index)
 
         # 1. Erbs (1982)
         try:
@@ -696,8 +720,10 @@ class SolarPerformanceAnalyzer:
         if not decomp_results:
             return
 
-        # Usa Erbs come riferimento per DNI/DHI
-        ref_decomp = decomp_results.get("erbs", list(decomp_results.values())[0])
+        # Usa "measured" se presente, altrimenti "dirint" o "erbs"
+        ref_key = "measured" if "measured" in decomp_results else ("dirint" if "dirint" in decomp_results else "erbs")
+        ref_decomp = decomp_results.get(ref_key, list(decomp_results.values())[0])
+        
         if "dni" in ref_decomp.columns:
             dni = ref_decomp["dni"]
         elif "dni" in ref_decomp:
@@ -705,8 +731,12 @@ class SolarPerformanceAnalyzer:
         else:
             return
 
-        dhi = weather["ghi"] - dni * np.cos(np.radians(zenith))
-        dhi = dhi.clip(lower=0)
+        # Se abbiamo dhi misurato lo usiamo, altrimenti lo calcoliamo
+        if ref_key == "measured" and "dhi" in ref_decomp.columns:
+            dhi = ref_decomp["dhi"]
+        else:
+            dhi = weather["ghi"] - dni * np.cos(np.radians(zenith))
+            dhi = dhi.clip(lower=0)
 
         # Confronto decomposizioni
         comparison = pd.DataFrame({"ghi": weather["ghi"]})
@@ -1590,17 +1620,32 @@ class SolarPerformanceAnalyzer:
             # Merge con irradianza per timestamp piu vicino (tolleranza 5 min)
             dc_dev = dc_dev.copy()
             dc_dev["irrad"] = np.nan
+            dc_dev["elevation"] = np.nan
 
             for ts in dc_dev.index:
                 ts_naive = ts.tz_localize(None) if ts.tzinfo else ts
+                
+                # Irradianza
                 time_diff = abs(irrad_series.index - ts_naive)
-                min_idx = time_diff.argmin()
-                if time_diff[min_idx] < pd.Timedelta(minutes=5):
-                    dc_dev.loc[ts, "irrad"] = irrad_series.iloc[min_idx]
+                if not time_diff.empty:
+                    min_idx = time_diff.argmin()
+                    if time_diff[min_idx] < pd.Timedelta(minutes=5):
+                        dc_dev.loc[ts, "irrad"] = irrad_series.iloc[min_idx]
+                
+                # Elevazione solare
+                if not self.solar_position.empty:
+                    sp_diff = abs(self.solar_position.index - ts_naive)
+                    if not sp_diff.empty:
+                        sp_idx = sp_diff.argmin()
+                        if sp_diff[sp_idx] < pd.Timedelta(minutes=5):
+                            dc_dev.loc[ts, "elevation"] = self.solar_position["apparent_elevation"].iloc[sp_idx]
 
-            # Filtra: irrad > 100 e P_DC > 50
+            # Filtra: irrad > 150 (evita rumore), P_DC > 50, elevation > 15 (evita ombre radenti)
             valid = dc_dev.dropna(subset=["irrad"])
-            valid = valid[(valid["irrad"] > 100) & (valid["p_dc_strings"] > 50)]
+            valid = valid[(valid["irrad"] > 150) & (valid["p_dc_strings"] > 50)]
+            
+            if "elevation" in valid.columns:
+                valid = valid[valid["elevation"] > 15]
 
             if len(valid) < 10:
                 logger.warning("[%s] Troppi pochi punti per regressione kWp: %d",

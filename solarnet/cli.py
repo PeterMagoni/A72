@@ -58,9 +58,14 @@ def run_single(args, device_ids: list[int]):
     if data:
         weather = twin.get_weather()
         if weather:
-            data.append({"Timestamp": data[0]["Timestamp"], "Device": "Weather",
+            ts_weather = data[0]["Timestamp"]
+            data.append({"Timestamp": ts_weather, "Device": "Weather",
                          "Parameter": "GHI_Irradiance", "Value": weather["ghi"], "Unit": "W/m2"})
-            data.append({"Timestamp": data[0]["Timestamp"], "Device": "Weather",
+            data.append({"Timestamp": ts_weather, "Device": "Weather",
+                         "Parameter": "DNI_Irradiance", "Value": weather["dni"], "Unit": "W/m2"})
+            data.append({"Timestamp": ts_weather, "Device": "Weather",
+                         "Parameter": "DHI_Irradiance", "Value": weather["dhi"], "Unit": "W/m2"})
+            data.append({"Timestamp": ts_weather, "Device": "Weather",
                          "Parameter": "Ambient_Temp", "Value": weather["temp"], "Unit": "°C"})
 
         wide = storage.pivot_results(data)
@@ -140,6 +145,10 @@ def run_loop(args, device_ids: list[int]):
                     if weather:
                         new_rows.append({"Timestamp": cycle_ts, "Device": "Weather",
                                          "Parameter": "GHI_Irradiance", "Value": weather["ghi"], "Unit": "W/m2"})
+                        new_rows.append({"Timestamp": cycle_ts, "Device": "Weather",
+                                         "Parameter": "DNI_Irradiance", "Value": weather["dni"], "Unit": "W/m2"})
+                        new_rows.append({"Timestamp": cycle_ts, "Device": "Weather",
+                                         "Parameter": "DHI_Irradiance", "Value": weather["dhi"], "Unit": "W/m2"})
                         new_rows.append({"Timestamp": cycle_ts, "Device": "Weather",
                                          "Parameter": "Ambient_Temp", "Value": weather["temp"], "Unit": "°C"})
 

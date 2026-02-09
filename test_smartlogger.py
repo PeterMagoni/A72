@@ -11,12 +11,25 @@ import asyncio
 import threading
 import paho.mqtt.client as mqtt
 from amqtt.broker import Broker
-import matplotlib.pyplot as plt
 from datetime import datetime
 import pandas as pd
-from pvlib.location import Location
-from pvlib.pvsystem import PVSystem
-from pvlib.modelchain import ModelChain
+
+# Optional imports (non disponibili su Raspberry Pi 3B+)
+try:
+    import matplotlib.pyplot as plt
+    HAS_MATPLOTLIB = True
+except ImportError:
+    HAS_MATPLOTLIB = False
+    plt = None
+
+try:
+    from pvlib.location import Location
+    from pvlib.pvsystem import PVSystem
+    from pvlib.modelchain import ModelChain
+    HAS_PVLIB = True
+except ImportError:
+    HAS_PVLIB = False
+    Location = PVSystem = ModelChain = None
 
 # Optional: suppress warnings
 import warnings
@@ -56,12 +69,17 @@ INVERTER_CONFIG = {
 }
 DEFAULT_KWP = 6.0
 
+# Recommended for advanced PVLIB analysis: 300s (5min)
+POLLING_INTERVAL = 150 
+
 class ProInverterMonitor:
     def __init__(self, db_path=DB_NAME):
         self.db_path = db_path
         self._prepare_db()
-        # Inizializzazione Gemello Digitale (pvlib)
-        self.location = Location(latitude=LAT, longitude=LON, tz='Europe/Rome', altitude=ALTITUDE)
+        # Inizializzazione Gemello Digitale (pvlib) — opzionale su Pi
+        self.location = None
+        if HAS_PVLIB:
+            self.location = Location(latitude=LAT, longitude=LON, tz='Europe/Rome', altitude=ALTITUDE)
         
         # MQTT Broker locale (se richiesto)
         if MQTT_EMBEDDED_BROKER:
@@ -182,6 +200,8 @@ class ProInverterMonitor:
 
     def _setup_model(self, kwp):
         """Configura il modello fisico per uno specifico kWp."""
+        if not HAS_PVLIB or not self.location:
+            return None
         system = PVSystem(
             surface_tilt=X_TILT, surface_azimuth=X_AZIMUTH,
             module_parameters={'pdc0': kwp * 1000, 'gamma_pdc': -0.004},
@@ -204,21 +224,31 @@ class ProInverterMonitor:
                     yield_daily REAL,
                     expected_p REAL,
                     insulation REAL,
-                    pv1_i REAL,
-                    pv2_i REAL,
-                    pv3_i REAL,
-                    pv4_i REAL,
-                    pv5_i REAL,
-                    pv6_i REAL,
-                    pv7_i REAL,
-                    pv8_i REAL,
+                    ghi REAL, dni REAL, dhi REAL,
+                    pv1_i REAL, pv1_v REAL,
+                    pv2_i REAL, pv2_v REAL,
+                    pv3_i REAL, pv3_v REAL,
+                    pv4_i REAL, pv4_v REAL,
+                    pv5_i REAL, pv5_v REAL,
+                    pv6_i REAL, pv6_v REAL,
+                    pv7_i REAL, pv7_v REAL,
+                    pv8_i REAL, pv8_v REAL,
                     PRIMARY KEY (timestamp, device)
                 )"""
                 conn.execute(query)
-                # Migrate existing DB: add missing pv columns
+                # Migrate existing DB: add missing pv and weather columns
                 existing = {row[1] for row in conn.execute("PRAGMA table_info(power_logs)")}
-                for i in range(3, 9):
-                    col = f"pv{i}_i"
+                
+                # PV Strings
+                for i in range(1, 9):
+                    for suffix in ['i', 'v']:
+                        col = f"pv{i}_{suffix}"
+                        if col not in existing:
+                            conn.execute(f"ALTER TABLE power_logs ADD COLUMN {col} REAL")
+                            print(f"[*] DB migrated: added column {col}")
+                
+                # Weather
+                for col in ['ghi', 'dni', 'dhi']:
                     if col not in existing:
                         conn.execute(f"ALTER TABLE power_logs ADD COLUMN {col} REAL")
                         print(f"[*] DB migrated: added column {col}")
@@ -243,8 +273,12 @@ class ProInverterMonitor:
 
     def get_theoretical_power(self, ts, kwp, weather=None):
         """Calcola la produzione teorica usando Clear Sky o OpenMeteo."""
+        if not HAS_PVLIB or not self.location:
+            return 0.0
         try:
             mc = self._setup_model(kwp)
+            if mc is None:
+                return 0.0
             times = pd.DatetimeIndex([ts]).tz_localize('Europe/Rome')
             
             if weather and weather['ghi'] > 0:
@@ -283,8 +317,11 @@ class ProInverterMonitor:
         # Recupero meteo real-time
         weather = self.get_weather_data()
         if weather:
-            results_list.append({"Timestamp": results_list[0]['Timestamp'], "Device": "Weather", "Parameter": "GHI_Irradiance", "Value": weather['ghi'], "Unit": "W/m2"})
-            results_list.append({"Timestamp": results_list[0]['Timestamp'], "Device": "Weather", "Parameter": "Ambient_Temp", "Value": weather['temp'], "Unit": "°C"})
+            ts_weather = results_list[0]['Timestamp']
+            results_list.append({"Timestamp": ts_weather, "Device": "Weather", "Parameter": "GHI_Irradiance", "Value": weather['ghi'], "Unit": "W/m2"})
+            results_list.append({"Timestamp": ts_weather, "Device": "Weather", "Parameter": "DNI_Irradiance", "Value": weather['dni'], "Unit": "W/m2"})
+            results_list.append({"Timestamp": ts_weather, "Device": "Weather", "Parameter": "DHI_Irradiance", "Value": weather['dhi'], "Unit": "W/m2"})
+            results_list.append({"Timestamp": ts_weather, "Device": "Weather", "Parameter": "Ambient_Temp", "Value": weather['temp'], "Unit": "°C"})
 
         df = pd.DataFrame(results_list)
         params_of_interest = {
@@ -294,6 +331,10 @@ class ProInverterMonitor:
             'Device_Status': 'status',
             'Daily_Yield': 'yield_daily',
             'Insulation_Resistance': 'insulation',
+            'GHI_Irradiance': 'ghi',
+            'DNI_Irradiance': 'dni',
+            'DHI_Irradiance': 'dhi',
+            'Ambient_Temp': 'temp_ambient',
             'PV1_Current': 'pv1_i', 'PV1_Voltage': 'pv1_v',
             'PV2_Current': 'pv2_i', 'PV2_Voltage': 'pv2_v',
             'PV3_Current': 'pv3_i', 'PV3_Voltage': 'pv3_v',
@@ -315,11 +356,16 @@ class ProInverterMonitor:
         wide_df.rename(columns={'Timestamp': 'timestamp', 'Device': 'device'}, inplace=True)
 
         # Filter sentinel PV string currents (I > 25A = Modbus invalid reading)
+        # Also filter sentinel voltages (V > 1500V = invalid)
         SENTINEL_CURRENT_MAX = 25.0
+        SENTINEL_VOLTAGE_MAX = 1500.0
         for i in range(1, 9):
-            col = f'pv{i}_i'
-            if col in wide_df.columns:
-                wide_df.loc[wide_df[col] > SENTINEL_CURRENT_MAX, col] = None
+            i_col = f'pv{i}_i'
+            v_col = f'pv{i}_v'
+            if i_col in wide_df.columns:
+                wide_df.loc[wide_df[i_col] > SENTINEL_CURRENT_MAX, i_col] = None
+            if v_col in wide_df.columns:
+                wide_df.loc[wide_df[v_col] > SENTINEL_VOLTAGE_MAX, v_col] = None
 
         total_expected = 0
         final_rows = []
@@ -370,7 +416,14 @@ class ProInverterMonitor:
         final_df = pd.DataFrame(final_rows)
         try:
             with sqlite3.connect(self.db_path) as conn:
-                cols_in_db = ['timestamp', 'device', 'power_ac', 'power_dc', 'temp_inv', 'status', 'yield_daily', 'expected_p', 'insulation', 'pv1_i', 'pv2_i', 'pv3_i', 'pv4_i', 'pv5_i', 'pv6_i', 'pv7_i', 'pv8_i']
+                cols_in_db = [
+                    'timestamp', 'device', 'power_ac', 'power_dc', 'temp_inv', 
+                    'status', 'yield_daily', 'expected_p', 'insulation',
+                    'ghi', 'dni', 'dhi',
+                    'pv1_i', 'pv1_v', 'pv2_i', 'pv2_v', 'pv3_i', 'pv3_v', 
+                    'pv4_i', 'pv4_v', 'pv5_i', 'pv5_v', 'pv6_i', 'pv6_v', 
+                    'pv7_i', 'pv7_v', 'pv8_i', 'pv8_v'
+                ]
                 final_df[[c for c in final_df.columns if c in cols_in_db]].to_sql('power_logs', conn, if_exists='append', index=False)
         except Exception as e:
             if "UNIQUE constraint failed" not in str(e):
@@ -380,12 +433,15 @@ class ProInverterMonitor:
 
     def generate_daily_report(self):
         """Genera grafico e invia report di efficienza serale."""
+        if not HAS_MATPLOTLIB:
+            print("[*] matplotlib non disponibile, report grafico saltato")
+            return
         try:
             with sqlite3.connect(self.db_path) as conn:
                 # Prendiamo i dati dell'ultimo giorno
                 query = "SELECT * FROM power_logs WHERE device LIKE 'Inverter_%' AND timestamp > datetime('now', '-24 hours')"
                 df = pd.read_sql(query, conn, parse_dates=['timestamp'], index_col='timestamp')
-            
+
             if df.empty: return
 
             plt.figure(figsize=(12,6))
@@ -586,7 +642,8 @@ def decode_ascii(registers: list[int]) -> str:
 def is_invalid(val: int, count: int) -> bool:
     """Checks if the value indicates a non-connected or invalid sensor/parameter."""
     if count == 1:
-        return val in (0xFFFF, 0x7FFF)
+        # 0xFFFF = 65535, 0xFFFE = 65534, 0x8000 = 32768, 0x7FFF = 32767
+        return val in (0xFFFF, 0xFFFE, 0x8000, 0x7FFF)
     if count == 2:
         return val in (0xFFFFFFFF, 0x80000000)
     return False
@@ -961,7 +1018,7 @@ def main() -> int:
                     print(f"ERROR: {e}")
                 
                 elapsed = time.time() - t_start
-                sleep_time = max(0, args.interval - elapsed)
+                sleep_time = max(0, POLLING_INTERVAL - elapsed)
                 time.sleep(sleep_time)
         except KeyboardInterrupt:
             print("\n[*] Stopped.")
