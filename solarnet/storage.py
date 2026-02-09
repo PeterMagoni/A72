@@ -26,6 +26,12 @@ CREATE TABLE IF NOT EXISTS power_logs (
     insulation REAL,
     pv1_i REAL,
     pv2_i REAL,
+    pv3_i REAL,
+    pv4_i REAL,
+    pv5_i REAL,
+    pv6_i REAL,
+    pv7_i REAL,
+    pv8_i REAL,
     PRIMARY KEY (timestamp, device)
 )
 """
@@ -52,7 +58,8 @@ PARAMS_MAP = {
 
 DB_COLS = [
     "timestamp", "device", "power_ac", "power_dc", "temp_inv",
-    "status", "yield_daily", "expected_p", "insulation", "pv1_i", "pv2_i",
+    "status", "yield_daily", "expected_p", "insulation",
+    "pv1_i", "pv2_i", "pv3_i", "pv4_i", "pv5_i", "pv6_i", "pv7_i", "pv8_i",
 ]
 
 
@@ -68,6 +75,13 @@ class Storage:
         try:
             with sqlite3.connect(self.db_path) as conn:
                 conn.execute(DB_SCHEMA)
+                # Migrate existing DB: add missing pv columns
+                existing = {row[1] for row in conn.execute("PRAGMA table_info(power_logs)")}
+                for i in range(3, 9):
+                    col = f"pv{i}_i"
+                    if col not in existing:
+                        conn.execute(f"ALTER TABLE power_logs ADD COLUMN {col} REAL")
+                        logger.info("DB migrated: added column %s", col)
         except Exception as e:
             logger.error("DB init error: %s", e)
 

@@ -206,9 +206,22 @@ class ProInverterMonitor:
                     insulation REAL,
                     pv1_i REAL,
                     pv2_i REAL,
+                    pv3_i REAL,
+                    pv4_i REAL,
+                    pv5_i REAL,
+                    pv6_i REAL,
+                    pv7_i REAL,
+                    pv8_i REAL,
                     PRIMARY KEY (timestamp, device)
                 )"""
                 conn.execute(query)
+                # Migrate existing DB: add missing pv columns
+                existing = {row[1] for row in conn.execute("PRAGMA table_info(power_logs)")}
+                for i in range(3, 9):
+                    col = f"pv{i}_i"
+                    if col not in existing:
+                        conn.execute(f"ALTER TABLE power_logs ADD COLUMN {col} REAL")
+                        print(f"[*] DB migrated: added column {col}")
         except Exception as e:
             print(f"[*] DB Init Error: {e}")
 
@@ -357,7 +370,7 @@ class ProInverterMonitor:
         final_df = pd.DataFrame(final_rows)
         try:
             with sqlite3.connect(self.db_path) as conn:
-                cols_in_db = ['timestamp', 'device', 'power_ac', 'power_dc', 'temp_inv', 'status', 'yield_daily', 'expected_p', 'insulation', 'pv1_i', 'pv2_i']
+                cols_in_db = ['timestamp', 'device', 'power_ac', 'power_dc', 'temp_inv', 'status', 'yield_daily', 'expected_p', 'insulation', 'pv1_i', 'pv2_i', 'pv3_i', 'pv4_i', 'pv5_i', 'pv6_i', 'pv7_i', 'pv8_i']
                 final_df[[c for c in final_df.columns if c in cols_in_db]].to_sql('power_logs', conn, if_exists='append', index=False)
         except Exception as e:
             if "UNIQUE constraint failed" not in str(e):

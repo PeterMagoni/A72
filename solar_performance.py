@@ -369,6 +369,7 @@ class SolarPerformanceAnalyzer:
         self.string_irradiance_cal: dict = {}
         self.cross_validation: dict = {}
         self.pr_robust: pd.DataFrame = pd.DataFrame()
+        self.pr_rolling: pd.DataFrame = pd.DataFrame()
 
     # ═════════════════════════════════════════════════════════════════
     #  SEZIONE 1: CARICAMENTO DATI
@@ -758,6 +759,120 @@ class SolarPerformanceAnalyzer:
             len(poa_results), ", ".join(poa_results.keys()),
             len(weather),
         )
+
+    # ── POA helpers ──────────────────────────────────────────────────
+
+    def _get_poa_series(self) -> "pd.Series | None":
+        """Return POA irradiance: pvlib Perez if available, else manual isotropic.
+
+        Returns a Series indexed by naive timestamp (no timezone) in W/m²,
+        or None if no data.
+        """
+        # Tier 1: pvlib POA already computed
+        if not self.irradiance_poa.empty and "poa_global" in self.irradiance_poa.columns:
+            poa = self.irradiance_poa["poa_global"].dropna()
+            if not poa.empty:
+                # Strip timezone for merge compatibility
+                if poa.index.tz is not None:
+                    poa.index = poa.index.tz_localize(None)
+                logger.info("POA: using pvlib Perez transposition (%d points)", len(poa))
+                return poa
+
+        # Tier 2: manual isotropic transposition (Liu-Jordan)
+        return self._compute_poa_fallback()
+
+    def _compute_poa_fallback(self) -> "pd.Series | None":
+        """Fallback POA via simplified isotropic model (no pvlib needed).
+
+        Uses Liu-Jordan isotropic model with Erbs decomposition.
+        """
+        ghi_col = None
+        for col_name in ["GHI", "ghi", "GHI_Irradiance", "shortwave_radiation"]:
+            if col_name in self.df_weather.columns:
+                ghi_col = col_name
+                break
+        if ghi_col is None:
+            return None
+
+        ghi = self.df_weather[ghi_col].dropna()
+        if ghi.empty:
+            return None
+
+        tilt_rad = np.radians(TILT)
+        azimuth_rad = np.radians(AZIMUTH)
+        lat_rad = np.radians(LAT)
+        albedo = 0.2
+
+        poa_values = []
+        for ts, ghi_val in ghi.items():
+            if ghi_val <= 0:
+                poa_values.append(0.0)
+                continue
+
+            # Solar position from datetime (Spencer equations)
+            ts_dt = pd.Timestamp(ts)
+            doy = ts_dt.dayofyear
+            hour = ts_dt.hour + ts_dt.minute / 60
+
+            # Equation of time & solar declination
+            B = np.radians((360 / 365) * (doy - 81))
+            eot = 9.87 * np.sin(2 * B) - 7.53 * np.cos(B) - 1.5 * np.sin(B)  # minutes
+            solar_time = hour + (LON - 15 * 1) / 15 + eot / 60  # approx UTC+1
+
+            hour_angle = np.radians(15 * (solar_time - 12))
+            declination = np.radians(23.45 * np.sin(np.radians(360 / 365 * (doy + 284))))
+
+            # Zenith angle
+            cos_zen = (np.sin(lat_rad) * np.sin(declination) +
+                       np.cos(lat_rad) * np.cos(declination) * np.cos(hour_angle))
+            cos_zen = max(cos_zen, 0.0)
+            zenith = np.arccos(min(cos_zen, 1.0))
+
+            if cos_zen < 0.087:  # sun below ~5 deg
+                poa_values.append(ghi_val)
+                continue
+
+            # Solar azimuth (from north, clockwise)
+            sin_zen = np.sin(zenith)
+            sin_az = np.cos(declination) * np.sin(hour_angle) / sin_zen if sin_zen > 0 else 0
+            cos_az = ((np.sin(declination) - np.sin(lat_rad) * cos_zen) /
+                      (np.cos(lat_rad) * sin_zen)) if sin_zen > 0 else 0
+            solar_az = np.arctan2(sin_az, cos_az)  # radians from south
+            solar_az_from_north = np.pi + solar_az
+
+            # Erbs decomposition
+            E0 = 1361 * (1 + 0.033 * np.cos(np.radians(360 * doy / 365)))
+            kt = min(ghi_val / (E0 * cos_zen), 1.0) if cos_zen > 0.087 else 0
+            if kt <= 0.22:
+                kd = 1.0 - 0.09 * kt
+            elif kt <= 0.80:
+                kd = 0.9511 - 0.1604 * kt + 4.388 * kt**2 - 16.638 * kt**3 + 12.336 * kt**4
+            else:
+                kd = 0.165
+            dhi = ghi_val * kd
+            dni = (ghi_val - dhi) / cos_zen if cos_zen > 0.087 else 0
+
+            # AOI (angle of incidence on tilted surface)
+            cos_aoi = (cos_zen * np.cos(tilt_rad) +
+                       sin_zen * np.sin(tilt_rad) *
+                       np.cos(solar_az_from_north - azimuth_rad))
+
+            poa_beam = max(dni * cos_aoi, 0)
+            poa_diffuse = dhi * (1 + np.cos(tilt_rad)) / 2
+            poa_ground = ghi_val * albedo * (1 - np.cos(tilt_rad)) / 2
+
+            poa_values.append(poa_beam + poa_diffuse + poa_ground)
+
+        result = pd.Series(poa_values, index=ghi.index, name="poa_global")
+        ghi_mean = ghi.mean()
+        poa_mean = result.mean()
+        logger.info(
+            "POA: using fallback isotropic model (%d points, "
+            "mean ratio POA/GHI=%.2f)",
+            len(result),
+            poa_mean / ghi_mean if ghi_mean > 0 else 0,
+        )
+        return result
 
     # ═════════════════════════════════════════════════════════════════
     #  SEZIONE 5: PVLIB — TEMPERATURA CELLA (3 MODELLI)
@@ -1416,16 +1531,19 @@ class SolarPerformanceAnalyzer:
             logger.warning("Nessun dato DC da stringhe PV calcolato")
 
     def compute_kwp_effective(self):
-        """Deriva kWp effettivo da regressione P_DC_strings vs GHI.
+        """Deriva kWp effettivo da regressione P_DC_strings vs irradianza.
+
+        Usa POA (plane-of-array) se disponibile da pvlib o fallback isotropico,
+        altrimenti GHI orizzontale.
 
         kWp_eff = slope della regressione lineare:
-            P_DC_strings = kWp_eff * GHI + intercept
+            P_DC_strings = kWp_eff * irrad + intercept
 
-        dove GHI e' in W/m2 e P_DC in W, quindi:
+        dove irrad e' in W/m2 (POA o GHI) e P_DC in W, quindi:
             slope [W / (W/m2)] = kWp [kW] se normalizzato a 1000 W/m2
 
         Filtri applicati:
-          - GHI > 100 W/m2 (esclude alba/tramonto con basso angolo)
+          - irrad > 100 W/m2 (esclude alba/tramonto con basso angolo)
           - P_DC > 50 W (esclude standby inverter)
           - |residuo| < 3*sigma (esclude outlier da ombreggiamenti/nuvole)
 
@@ -1438,52 +1556,58 @@ class SolarPerformanceAnalyzer:
             logger.warning("Nessun dato meteo — impossibile calcolare kWp_effective")
             return
 
-        # Prepara GHI da weather data
-        ghi_col = None
-        for col_name in ["GHI", "ghi", "GHI_Irradiance", "Global_Horizontal_Irradiance",
-                         "shortwave_radiation"]:
-            if col_name in self.df_weather.columns:
-                ghi_col = col_name
-                break
+        # Prefer POA irradiance over GHI if available
+        poa_series = self._get_poa_series()
+        if poa_series is not None and not poa_series.empty:
+            irrad_series = poa_series
+            irrad_label = "POA"
+        else:
+            # Fallback to GHI
+            ghi_col = None
+            for col_name in ["GHI", "ghi", "GHI_Irradiance", "Global_Horizontal_Irradiance",
+                             "shortwave_radiation"]:
+                if col_name in self.df_weather.columns:
+                    ghi_col = col_name
+                    break
+            if ghi_col is None:
+                logger.warning("Colonna GHI non trovata nei dati meteo: %s",
+                              list(self.df_weather.columns))
+                return
+            irrad_series = self.df_weather[ghi_col].dropna()
+            irrad_label = "GHI"
 
-        if ghi_col is None:
-            logger.warning("Colonna GHI non trovata nei dati meteo: %s",
-                          list(self.df_weather.columns))
+        if irrad_series.empty:
+            logger.warning("Nessun dato irradianza valido")
             return
 
-        ghi_series = self.df_weather[ghi_col].dropna()
-        if ghi_series.empty:
-            logger.warning("Nessun dato GHI valido")
-            return
-
+        logger.info("compute_kwp_effective: usando %s (%d punti)", irrad_label, len(irrad_series))
         self.kwp_effective = {}
 
         for dev in self.dc_strings_df["device"].unique():
             dc_dev = self.dc_strings_df[self.dc_strings_df["device"] == dev].copy()
             dc_dev = dc_dev[["p_dc_strings"]].copy()
 
-            # Merge con GHI per timestamp piu vicino (tolleranza 5 min)
+            # Merge con irradianza per timestamp piu vicino (tolleranza 5 min)
             dc_dev = dc_dev.copy()
-            dc_dev["ghi"] = np.nan
+            dc_dev["irrad"] = np.nan
 
             for ts in dc_dev.index:
-                # Trova il GHI piu vicino nel tempo (entro 5 min)
                 ts_naive = ts.tz_localize(None) if ts.tzinfo else ts
-                time_diff = abs(ghi_series.index - ts_naive)
+                time_diff = abs(irrad_series.index - ts_naive)
                 min_idx = time_diff.argmin()
                 if time_diff[min_idx] < pd.Timedelta(minutes=5):
-                    dc_dev.loc[ts, "ghi"] = ghi_series.iloc[min_idx]
+                    dc_dev.loc[ts, "irrad"] = irrad_series.iloc[min_idx]
 
-            # Filtra: GHI > 100 e P_DC > 50
-            valid = dc_dev.dropna(subset=["ghi"])
-            valid = valid[(valid["ghi"] > 100) & (valid["p_dc_strings"] > 50)]
+            # Filtra: irrad > 100 e P_DC > 50
+            valid = dc_dev.dropna(subset=["irrad"])
+            valid = valid[(valid["irrad"] > 100) & (valid["p_dc_strings"] > 50)]
 
             if len(valid) < 10:
                 logger.warning("[%s] Troppi pochi punti per regressione kWp: %d",
                              dev, len(valid))
                 continue
 
-            x = valid["ghi"].values
+            x = valid["irrad"].values
             y = valid["p_dc_strings"].values
 
             # Regressione robusta: primo fit, poi rimuovi outlier 3-sigma
@@ -1516,7 +1640,7 @@ class SolarPerformanceAnalyzer:
             r_squared = 1 - ss_res / ss_tot if ss_tot > 0 else 0
 
             # kWp_eff = slope * 1000 / 1000 = slope
-            # slope [W / (W/m2)] -> a GHI=1000 W/m2, P_DC = slope * 1000 W
+            # slope [W / (W/m2)] -> a irrad=1000 W/m2, P_DC = slope * 1000 W
             kwp_eff = slope * 1000 / 1000  # = slope (kW a STC)
             kwp_nominal = _INVERTERS.get(dev, {}).get("kwp", None)
 
@@ -1528,17 +1652,18 @@ class SolarPerformanceAnalyzer:
                 "intercept_w": round(intercept, 1),
                 "r_squared": round(r_squared, 4),
                 "n_points": len(x),
-                "ghi_range_wm2": f"{x.min():.0f}-{x.max():.0f}",
+                "irrad_range_wm2": f"{x.min():.0f}-{x.max():.0f}",
+                "irrad_source": irrad_label,
             }
 
             logger.info(
                 "[%s] kWp_effective=%.2f kW (nominale=%.1f kW, ratio=%.1f%%), "
-                "R2=%.4f, N=%d, GHI range=%s",
+                "R2=%.4f, N=%d, %s range=%s",
                 dev, kwp_eff,
                 kwp_nominal if kwp_nominal else 0,
                 (kwp_eff / kwp_nominal * 100) if kwp_nominal else 0,
-                r_squared, len(x),
-                self.kwp_effective[dev]["ghi_range_wm2"],
+                r_squared, len(x), irrad_label,
+                self.kwp_effective[dev]["irrad_range_wm2"],
             )
 
     def calibrate_string_irradiance(self):
@@ -1765,17 +1890,17 @@ class SolarPerformanceAnalyzer:
         A differenza del PR standard (che usa kWp nominale e expected_p
         dal digital twin), questo PR:
 
-        1. Usa kWp_effective derivato dalla regressione P_DC vs GHI
+        1. Usa kWp_effective derivato dalla regressione P_DC vs irradianza
            (riflette la capacita REALE installata/connessa)
         2. Cross-valida con irradianza dedotta dalle stringhe stesse
         3. Non dipende da parametri nominali potenzialmente errati
 
         Formula:
-            PR_robust = P_AC / (GHI / 1000 * kWp_eff * 1000)
+            PR_robust = P_AC / (irrad / 1000 * kWp_eff * 1000)
 
         dove:
-            P_AC = potenza AC misurata (W)
-            GHI  = irradianza globale orizzontale (W/m2)
+            P_AC   = potenza AC misurata (W)
+            irrad  = irradianza POA o GHI (W/m2)
             kWp_eff = capacita effettiva da regressione (kW)
 
         Include anche GHI stimato dalle stringhe (GHI_string) per
@@ -1793,18 +1918,25 @@ class SolarPerformanceAnalyzer:
             logger.warning("Nessun dato meteo per PR robusto")
             return
 
-        # Trova colonna GHI
-        ghi_col = None
-        for col_name in ["GHI", "ghi", "GHI_Irradiance", "Global_Horizontal_Irradiance",
-                         "shortwave_radiation"]:
-            if col_name in self.df_weather.columns:
-                ghi_col = col_name
-                break
-        if ghi_col is None:
-            logger.warning("Colonna GHI non trovata per PR robusto")
-            return
+        # Prefer POA irradiance over GHI
+        poa_series = self._get_poa_series()
+        if poa_series is not None and not poa_series.empty:
+            irrad_series = poa_series
+            irrad_label = "POA"
+        else:
+            ghi_col = None
+            for col_name in ["GHI", "ghi", "GHI_Irradiance", "Global_Horizontal_Irradiance",
+                             "shortwave_radiation"]:
+                if col_name in self.df_weather.columns:
+                    ghi_col = col_name
+                    break
+            if ghi_col is None:
+                logger.warning("Colonna GHI non trovata per PR robusto")
+                return
+            irrad_series = self.df_weather[ghi_col].dropna()
+            irrad_label = "GHI"
 
-        ghi_series = self.df_weather[ghi_col].dropna()
+        logger.info("compute_pr_robust: usando %s (%d punti)", irrad_label, len(irrad_series))
 
         results = []
         for dev in self.df_db["device"].unique():
@@ -1819,22 +1951,23 @@ class SolarPerformanceAnalyzer:
             dev_df = self.df_db[self.df_db["device"] == dev].copy()
             pac = dev_df["power_ac"].dropna()
 
-            # Associa GHI ad ogni timestamp
+            # Associa irradianza ad ogni timestamp
             pr_points = []
             for ts, p_ac in pac.items():
                 ts_naive = ts.tz_localize(None) if hasattr(ts, 'tz_localize') and ts.tzinfo else ts
-                time_diff = abs(ghi_series.index - ts_naive)
+                time_diff = abs(irrad_series.index - ts_naive)
                 min_idx = time_diff.argmin()
                 if time_diff[min_idx] < pd.Timedelta(minutes=5):
-                    ghi_val = float(ghi_series.iloc[min_idx])
-                    if ghi_val > 50:
-                        p_expected = ghi_val / 1000 * kwp_eff * 1000
+                    irrad_val = float(irrad_series.iloc[min_idx])
+                    if irrad_val > 50:
+                        p_expected = irrad_val / 1000 * kwp_eff * 1000
                         pr_inst = p_ac / p_expected if p_expected > 0 else np.nan
                         pr_points.append({
                             "timestamp": ts,
                             "device": dev,
                             "power_ac": p_ac,
-                            "ghi": ghi_val,
+                            "irrad": irrad_val,
+                            "irrad_source": irrad_label,
                             "kwp_eff": kwp_eff,
                             "p_expected_robust": round(p_expected, 1),
                             "pr_robust_inst": pr_inst,
@@ -1847,30 +1980,30 @@ class SolarPerformanceAnalyzer:
             pr_df["timestamp"] = pd.to_datetime(pr_df["timestamp"])
             pr_df = pr_df.set_index("timestamp")
 
-            # GHI da stringhe (se calibrazione disponibile)
+            # Irradianza da stringhe (se calibrazione disponibile)
             if hasattr(self, 'string_irradiance_cal') and dev in self.string_irradiance_cal:
                 cal = self.string_irradiance_cal[dev]
                 active_cal = {k: v for k, v in cal.items()
                              if v.get("status") == "active" and v.get("sensitivity_a_per_wm2", 0) > 0}
                 if active_cal:
-                    # GHI_string = media(I_string / sensitivity) per le stringhe attive
                     avg_sensitivity = np.mean([v["sensitivity_a_per_wm2"]
                                               for v in active_cal.values()])
-                    # Usa corrente media dal DB (pv1_i, pv2_i) come proxy
-                    if "pv1_i" in dev_df.columns and "pv2_i" in dev_df.columns:
-                        i_mean = dev_df[["pv1_i", "pv2_i"]].mean(axis=1)
+                    # Usa corrente media dal DB come proxy
+                    pv_cols = [c for c in dev_df.columns if c.startswith('pv') and c.endswith('_i')]
+                    if pv_cols:
+                        i_mean = dev_df[pv_cols].mean(axis=1)
                         i_mean = i_mean.reindex(pr_df.index, method="nearest",
                                                tolerance=pd.Timedelta(minutes=2))
-                        pr_df["ghi_from_strings"] = i_mean / avg_sensitivity
-                        pr_df["ghi_agreement_pct"] = (
-                            (1 - abs(pr_df["ghi_from_strings"] - pr_df["ghi"]) /
-                             pr_df["ghi"].clip(lower=1)) * 100
+                        pr_df["irrad_from_strings"] = i_mean / avg_sensitivity
+                        pr_df["irrad_agreement_pct"] = (
+                            (1 - abs(pr_df["irrad_from_strings"] - pr_df["irrad"]) /
+                             pr_df["irrad"].clip(lower=1)) * 100
                         ).clip(0, 100)
 
             # Aggregazione giornaliera
             daily = pr_df.resample("D").agg({
                 "power_ac": "sum",
-                "ghi": "mean",
+                "irrad": "mean",
                 "p_expected_robust": "sum",
                 "pr_robust_inst": lambda x: x.clip(0, 1.5).mean() * 100,
             })
@@ -1878,6 +2011,7 @@ class SolarPerformanceAnalyzer:
             daily["device"] = dev
             daily["kwp_eff"] = kwp_eff
             daily["kwp_nominal"] = _INVERTERS.get(dev, {}).get("kwp", None)
+            daily["irrad_source"] = irrad_label
 
             # PR energy-weighted robusto
             pr_inst_all = pr_df["pr_robust_inst"].clip(0, 1.5)
@@ -1887,10 +2021,10 @@ class SolarPerformanceAnalyzer:
                     float(np.average(pr_inst_all, weights=pac_all)) * 100, 1
                 )
 
-            # GHI agreement medio (se disponibile)
-            if "ghi_agreement_pct" in pr_df.columns:
-                daily["ghi_agreement_pct"] = round(
-                    float(pr_df["ghi_agreement_pct"].mean()), 1
+            # Irradiance agreement medio (se disponibile)
+            if "irrad_agreement_pct" in pr_df.columns:
+                daily["irrad_agreement_pct"] = round(
+                    float(pr_df["irrad_agreement_pct"].mean()), 1
                 )
 
             results.append(daily)
@@ -1925,6 +2059,73 @@ class SolarPerformanceAnalyzer:
                         )
         else:
             self.pr_robust = pd.DataFrame()
+
+    def compute_pr_rolling(self, windows: list | None = None):
+        """Compute rolling PR over configurable windows (default 7/30 days).
+
+        Uses pr_robust daily data if available, otherwise pr_daily.
+        Generates a DataFrame with columns: date, device, pr_7d, pr_30d, trend.
+
+        Populates self.pr_rolling = DataFrame
+        """
+        windows = windows or [7, 30]
+
+        if not self.pr_robust.empty and "pr_robust" in self.pr_robust.columns:
+            source = self.pr_robust.copy()
+            pr_col = "pr_robust"
+        elif not self.pr_daily.empty and "pr" in self.pr_daily.columns:
+            source = self.pr_daily.copy()
+            pr_col = "pr"
+        else:
+            logger.warning("Nessun dato PR disponibile per calcolo rolling")
+            self.pr_rolling = pd.DataFrame()
+            return
+
+        results = []
+        for dev in source["device"].unique():
+            dev_df = source[source["device"] == dev][[pr_col]].sort_index()
+            if len(dev_df) < 3:
+                continue
+
+            rolling_row = dev_df[[pr_col]].copy()
+            rolling_row["device"] = dev
+
+            for w in windows:
+                col_name = f"pr_{w}d"
+                rolling_row[col_name] = (
+                    dev_df[pr_col]
+                    .rolling(window=w, min_periods=max(w // 3, 2))
+                    .mean()
+                )
+
+            # Trend: linear regression slope over available data (pp/day)
+            if len(dev_df) >= 7:
+                x = np.arange(len(dev_df))
+                y = dev_df[pr_col].values
+                valid = ~np.isnan(y)
+                if valid.sum() >= 5:
+                    coeffs = np.polyfit(x[valid], y[valid], 1)
+                    rolling_row["trend_pp_per_day"] = round(coeffs[0], 4)
+
+            results.append(rolling_row)
+
+        if results:
+            self.pr_rolling = pd.concat(results)
+            for dev in self.pr_rolling["device"].unique():
+                dev_data = self.pr_rolling[self.pr_rolling["device"] == dev]
+                for w in windows:
+                    col = f"pr_{w}d"
+                    if col in dev_data.columns:
+                        latest = dev_data[col].dropna()
+                        if not latest.empty:
+                            logger.info("[%s] PR rolling %dd: latest=%.1f%%",
+                                       dev, w, latest.iloc[-1])
+                if "trend_pp_per_day" in dev_data.columns:
+                    trend = dev_data["trend_pp_per_day"].dropna()
+                    if not trend.empty:
+                        logger.info("[%s] PR trend: %.3f pp/day", dev, trend.iloc[-1])
+        else:
+            self.pr_rolling = pd.DataFrame()
 
     # ═════════════════════════════════════════════════════════════════
     #  SEZIONE 12: PVANALYTICS — DATA QUALITY (COMPLETO)
@@ -2335,6 +2536,32 @@ class SolarPerformanceAnalyzer:
                         "[%s] Squilibrio stringhe: %.1f%% (CV=%.1f%%)",
                         dev, (max_c - min_c) / max_c * 100, cv,
                     )
+
+    def _run_string_diagnostics(self):
+        """Run string diagnostics and send alerts if configured."""
+        if not self.string_irradiance_cal:
+            return
+
+        try:
+            from solarnet.alerts import AlertManager
+            alert_mgr = AlertManager()
+
+            # Load baseline from previous report if exists
+            baseline = None
+            baseline_path = os.path.join(self.output_dir, "string_baseline.json")
+            if os.path.exists(baseline_path):
+                with open(baseline_path, "r") as f:
+                    baseline = json.load(f)
+
+            alert_mgr.check_string_diagnostics(self.string_irradiance_cal, baseline)
+
+            # Save current calibration as new baseline
+            os.makedirs(self.output_dir, exist_ok=True)
+            with open(baseline_path, "w") as f:
+                json.dump(self.string_irradiance_cal, f, indent=2, default=str)
+            logger.info("String baseline saved: %s", baseline_path)
+        except Exception as e:
+            logger.warning("String diagnostics failed: %s", e)
 
     # ═════════════════════════════════════════════════════════════════
     #  SEZIONE 20: LOSS DECOMPOSITION AVANZATA
@@ -2913,7 +3140,8 @@ class SolarPerformanceAnalyzer:
         # PR robusto
         if not self.pr_robust.empty:
             print(f"\n  {'-' * 40}")
-            print("  PERFORMANCE RATIO ROBUSTO (kWp effettivo da stringhe)")
+            irrad_src = "POA" if "irrad_source" in self.pr_robust.columns and (self.pr_robust["irrad_source"] == "POA").any() else "GHI"
+            print(f"  PERFORMANCE RATIO ROBUSTO (kWp effettivo, irrad={irrad_src})")
             for dev in self.pr_robust["device"].unique():
                 pr_r = self.pr_robust[self.pr_robust["device"] == dev]
                 kwp_eff = pr_r["kwp_eff"].iloc[0] if "kwp_eff" in pr_r.columns else "?"
@@ -2923,19 +3151,42 @@ class SolarPerformanceAnalyzer:
                       f" (kWp_eff={kwp_eff}, kWp_nom={kwp_nom})")
                 if "pr_robust_ew" in pr_r.columns and pr_r["pr_robust_ew"].notna().any():
                     print(f"           PR_robusto_EW={pr_r['pr_robust_ew'].iloc[0]:.1f}%")
-                if "ghi_agreement_pct" in pr_r.columns and pr_r["ghi_agreement_pct"].notna().any():
-                    print(f"           GHI meteo/stringhe agreement={pr_r['ghi_agreement_pct'].mean():.1f}%")
+                if "irrad_agreement_pct" in pr_r.columns and pr_r["irrad_agreement_pct"].notna().any():
+                    print(f"           Irrad meteo/stringhe agreement={pr_r['irrad_agreement_pct'].mean():.1f}%")
+
+        # PR rolling trend
+        if not self.pr_rolling.empty:
+            print(f"\n  {'-' * 40}")
+            print("  PR TREND ROLLING")
+            for dev in self.pr_rolling["device"].unique():
+                dev_data = self.pr_rolling[self.pr_rolling["device"] == dev]
+                parts = [f"    {dev}:"]
+                for w in [7, 30]:
+                    col = f"pr_{w}d"
+                    if col in dev_data.columns:
+                        latest = dev_data[col].dropna()
+                        if not latest.empty:
+                            parts.append(f"PR_{w}d={latest.iloc[-1]:.1f}%")
+                if "trend_pp_per_day" in dev_data.columns:
+                    trend = dev_data["trend_pp_per_day"].dropna()
+                    if not trend.empty:
+                        parts.append(f"trend={trend.iloc[-1]:.3f} pp/day")
+                print(" ".join(parts))
 
         # kWp effective
         if self.kwp_effective:
             print(f"\n  {'-' * 40}")
-            print("  kWp EFFETTIVO (regressione P_DC_strings vs GHI)")
+            first_dev = next(iter(self.kwp_effective.values()), {})
+            irrad_src = first_dev.get("irrad_source", "GHI")
+            print(f"  kWp EFFETTIVO (regressione P_DC_strings vs {irrad_src})")
             for dev, info in sorted(self.kwp_effective.items()):
+                irrad_range = info.get('irrad_range_wm2', info.get('ghi_range_wm2', '?'))
                 print(f"    {dev}: kWp_eff={info['kwp_eff_kw']:.2f} kW"
                       f" (nominale={info.get('kwp_nominal_kw', '?')} kW,"
                       f" ratio={info.get('kwp_ratio', '?')},"
                       f" R2={info['r_squared']:.4f},"
-                      f" N={info['n_points']})")
+                      f" N={info['n_points']},"
+                      f" {irrad_src} range={irrad_range})")
 
         # Calibrazione stringhe
         if self.string_irradiance_cal:
@@ -3067,6 +3318,7 @@ class SolarPerformanceAnalyzer:
         self.calibrate_string_irradiance()
         self.cross_validate_inverters()
         self.compute_pr_robust()
+        self.compute_pr_rolling()
 
         # pvanalytics — data quality
         self.run_pvanalytics_quality()
@@ -3084,6 +3336,9 @@ class SolarPerformanceAnalyzer:
         # Anomaly detection
         self.detect_anomalies()
         self.detect_string_mismatch()
+
+        # String diagnostics with alerts
+        self._run_string_diagnostics()
 
         # Loss decomposition
         self.compute_losses()
