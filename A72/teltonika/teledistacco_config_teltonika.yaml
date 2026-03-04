@@ -1,0 +1,71 @@
+site:
+  pod_code: "IT001Eufficio"
+  plant_name: "Cliente Strato"
+
+modem_type: "teltonika"
+
+security:
+  allowed_numbers:
+    - "+393427922612"
+
+modem:
+  type: "teltonika"
+  url: "http://192.168.6.208"
+  timeout_seconds: 8
+  teltonika:
+    url: "http://192.168.6.208"
+    username: "admin"
+    password: "Corna2025"
+    timeout_seconds: 8
+    send_timeout_seconds: 35
+    send_strategy: "jsonrpc"
+    send_method: "get"
+    default_country_code: "39"
+    send_path: "/cgi-bin/sms_send"
+    number_field: "number"
+    text_field: "text"
+    jsonrpc_path: "/ubus"
+    jsonrpc_login_service: "session"
+    jsonrpc_login_method: "login"
+    jsonrpc_sms_service: "gsm.modem0"
+    jsonrpc_sms_method: "send_sms"
+
+hardware:
+  backend: "ionopi_gpio"
+  ionopi_gpio:
+    output_pin: 17
+    input_pin: 12
+    relay_active_high: true
+    input_pull: "down"
+  rtc:
+    enabled: true
+    i2c_bus: 1
+    i2c_address: "0x6f"
+  defaults:
+    input_i12: 0
+    output_out1: 1
+    feedback: 0
+
+sms:
+  commands:
+    distacco_pattern: "DISTACCO utenza {pod}"
+    ripristino_pattern: "RIPRISTINO utenza {pod}"
+    stato_pattern: "utenza {pod} stato Input - Output"
+    reset_pattern: "RESET utenza {pod}"
+  responses:
+    distacco: "Utenza {pod} distaccata - Input={input} - Output={output}"
+    ripristino: "Utenza {pod} ripristinata - Input={input} - Output={output}"
+    stato: "Utenza {pod} stato - Input={input} - Output={output}"
+    reset: "Utenza {pod} RESET OK - Input={input} - Output={output}"
+    unauthorized: "Numero non autorizzato"
+
+runtime:
+  state_file: "teledistacco_seen.json"
+  audit_jsonl: "teledistacco_audit_teltonika.jsonl"
+  audit_csv: "teledistacco_audit_teltonika.csv"
+  poll_seconds: 4
+  webhook_host: "0.0.0.0"
+  webhook_port: 5000
+  webhook_path: "/sms/webhook"
+  webhook_token: ""
+  webhook_default_sender: "+393427922612"

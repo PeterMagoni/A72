@@ -1,5 +1,5 @@
 """
-Test suite per tutte le 6 fasi del piano di sviluppo Solarnet.
+Test suite per tutte le 6 fasi del piano di sviluppo corna_monitoring.
 Esegui: python test_all_phases.py
 """
 
@@ -86,27 +86,27 @@ def test_fase1():
 # ================================================================
 
 def test_fase2():
-    header("FASE 2 - Modularizzazione (package solarnet/)")
+    header("FASE 2 - Modularizzazione (package corna_monitoring/)")
 
-    def solarnet_package():
-        assert os.path.isdir("solarnet"), "directory solarnet/ non trovata"
-        assert os.path.exists("solarnet/__init__.py")
-    test("Package solarnet/ esiste", solarnet_package)
+    def corna_monitoring_package():
+        assert os.path.isdir("corna_monitoring"), "directory corna_monitoring/ non trovata"
+        assert os.path.exists("corna_monitoring/__init__.py")
+    test("Package corna_monitoring/ esiste", corna_monitoring_package)
 
     def import_config():
-        from solarnet import config
+        from corna_monitoring import config
         assert config.get("plant.latitude") == 45.6983
         assert config.get("modbus.host") == "192.168.6.201"
         assert config.env("CCI_USER") is not None
-    test("solarnet.config: caricamento config.yaml + .env", import_config)
+    test("corna_monitoring.config: caricamento config.yaml + .env", import_config)
 
     def import_logger():
-        from solarnet import logger_setup
+        from corna_monitoring import logger_setup
         assert hasattr(logger_setup, "setup_logging")
-    test("solarnet.logger_setup: modulo importabile", import_logger)
+    test("corna_monitoring.logger_setup: modulo importabile", import_logger)
 
     def import_modbus():
-        from solarnet import modbus_client
+        from corna_monitoring import modbus_client
         assert hasattr(modbus_client, "collect_data")
         assert hasattr(modbus_client, "REGISTER_META")
         assert len(modbus_client.REGISTER_META) > 50
@@ -114,19 +114,19 @@ def test_fase2():
         assert modbus_client.decode_ascii([0x4142]) == "AB"
         assert modbus_client.is_invalid(0xFFFF, 1) is True
         assert modbus_client.is_invalid(100, 1) is False
-    test("solarnet.modbus_client: funzioni e metadata", import_modbus)
+    test("corna_monitoring.modbus_client: funzioni e metadata", import_modbus)
 
     def import_mqtt():
-        from solarnet import mqtt_service
+        from corna_monitoring import mqtt_service
         assert hasattr(mqtt_service, "MQTTService")
         svc = mqtt_service.MQTTService.__new__(mqtt_service.MQTTService)
         assert hasattr(svc, "start")
         assert hasattr(svc, "publish")
         assert hasattr(svc, "stop")
-    test("solarnet.mqtt_service: classe MQTTService", import_mqtt)
+    test("corna_monitoring.mqtt_service: classe MQTTService", import_mqtt)
 
     def import_digital_twin():
-        from solarnet import digital_twin
+        from corna_monitoring import digital_twin
         twin = digital_twin.DigitalTwin()
         assert twin.lat == 45.6983
         assert twin.tilt == 30
@@ -138,32 +138,32 @@ def test_fase2():
             weather={"ghi": 500, "dni": 350, "dhi": 150, "temp": 20},
         )
         assert p > 0, f"Expected positive power, got {p}"
-    test("solarnet.digital_twin: DigitalTwin funzionale", import_digital_twin)
+    test("corna_monitoring.digital_twin: DigitalTwin funzionale", import_digital_twin)
 
     def import_storage():
-        from solarnet import storage
+        from corna_monitoring import storage
         assert hasattr(storage, "Storage")
         assert hasattr(storage, "PARAMS_MAP")
         assert "Active_Power" in storage.PARAMS_MAP
         assert storage.PARAMS_MAP["Active_Power"] == "power_ac"
-    test("solarnet.storage: Storage e mapping parametri", import_storage)
+    test("corna_monitoring.storage: Storage e mapping parametri", import_storage)
 
     def import_alerts():
-        from solarnet import alerts
+        from corna_monitoring import alerts
         mgr = alerts.AlertManager()
         assert mgr.string_imbalance == 0.20
         assert mgr.insulation_min == 0.5
         assert mgr._can_send() is False  # placeholder API key
-    test("solarnet.alerts: AlertManager con soglie da config", import_alerts)
+    test("corna_monitoring.alerts: AlertManager con soglie da config", import_alerts)
 
     def import_analytics():
-        from solarnet import analytics
+        from corna_monitoring import analytics
         assert hasattr(analytics, "run_batch_analysis")
         assert hasattr(analytics, "compute_mppt_distribution")
-    test("solarnet.analytics: funzioni analisi batch", import_analytics)
+    test("corna_monitoring.analytics: funzioni analisi batch", import_analytics)
 
     def import_cli():
-        from solarnet import cli
+        from corna_monitoring import cli
         assert hasattr(cli, "main")
         assert hasattr(cli, "run_single")
         assert hasattr(cli, "run_loop")
@@ -171,7 +171,7 @@ def test_fase2():
         # Test default values from config
         args = parser.parse_args([])
         assert args.host == "192.168.6.201"
-    test("solarnet.cli: entry point con argparse", import_cli)
+    test("corna_monitoring.cli: entry point con argparse", import_cli)
 
 
 # ================================================================
@@ -328,13 +328,13 @@ def test_fase4():
     header("FASE 4 - Dashboard Web (FastAPI)")
 
     def api_module():
-        assert os.path.isdir("solarnet/api")
-        assert os.path.exists("solarnet/api/__init__.py")
-        assert os.path.exists("solarnet/api/main.py")
-    test("Struttura solarnet/api/ esiste", api_module)
+        assert os.path.isdir("corna_monitoring/api")
+        assert os.path.exists("corna_monitoring/api/__init__.py")
+        assert os.path.exists("corna_monitoring/api/main.py")
+    test("Struttura corna_monitoring/api/ esiste", api_module)
 
     def import_api():
-        from solarnet.api import main as api
+        from corna_monitoring.api import main as api
         assert hasattr(api, "app")
         assert hasattr(api, "get_live")
         assert hasattr(api, "get_history")
@@ -345,9 +345,9 @@ def test_fase4():
     test("FastAPI app con tutti gli endpoint", import_api)
 
     def test_inline_dashboard():
-        from solarnet.api.main import _inline_dashboard
+        from corna_monitoring.api.main import _inline_dashboard
         html = _inline_dashboard()
-        assert "Solarnet Dashboard" in html
+        assert "corna_monitoring Dashboard" in html
         assert "Chart.js" in html or "chart.js" in html
         assert "WebSocket" in html or "ws://" in html
         assert len(html) > 5000
@@ -355,7 +355,7 @@ def test_fase4():
 
     def test_api_endpoints():
         """Test API endpoints against real database."""
-        from solarnet.api.main import get_live, get_kpi, get_alerts
+        from corna_monitoring.api.main import get_live, get_kpi, get_alerts
         # These should not crash even with empty data
         live = get_live()
         assert "devices" in live
@@ -377,7 +377,7 @@ def test_fase5():
     header("FASE 5 - Affidabilita e Operativita")
 
     def import_resilience():
-        from solarnet import resilience
+        from corna_monitoring import resilience
         assert hasattr(resilience, "ConnectionManager")
         assert hasattr(resilience, "DataRotator")
         assert hasattr(resilience, "DatabaseBackup")
@@ -385,7 +385,7 @@ def test_fase5():
     test("Modulo resilience importabile", import_resilience)
 
     def test_connection_manager():
-        from solarnet.resilience import ConnectionManager
+        from corna_monitoring.resilience import ConnectionManager
         cm = ConnectionManager("test_modbus")
         assert cm.connected is False
         assert cm.should_retry() is True
@@ -408,7 +408,7 @@ def test_fase5():
     test("ConnectionManager: backoff esponenziale", test_connection_manager)
 
     def test_health_monitor():
-        from solarnet.resilience import HealthMonitor
+        from corna_monitoring.resilience import HealthMonitor
         hm = HealthMonitor()
         assert hm.uptime_seconds >= 0
         assert hm.data_gap_seconds is None
@@ -429,7 +429,7 @@ def test_fase5():
     test("HealthMonitor: tracking uptime e health", test_health_monitor)
 
     def test_data_rotator():
-        from solarnet.resilience import DataRotator
+        from corna_monitoring.resilience import DataRotator
         dr = DataRotator()
         assert dr.compress_days == 7
         assert dr.delete_days == 90
@@ -438,7 +438,7 @@ def test_fase5():
     test("DataRotator: configurazione e run sicuro", test_data_rotator)
 
     def test_db_backup():
-        from solarnet.resilience import DatabaseBackup
+        from corna_monitoring.resilience import DatabaseBackup
         backup = DatabaseBackup()
         assert backup.enabled is True
         # Run should create a backup if DB exists
@@ -459,7 +459,7 @@ def test_fase6():
     header("FASE 6 - Espansioni Future")
 
     def import_forecast():
-        from solarnet import forecast
+        from corna_monitoring import forecast
         assert hasattr(forecast, "ProductionForecaster")
         f = forecast.ProductionForecaster.__new__(forecast.ProductionForecaster)
         assert hasattr(f, "train")
@@ -468,7 +468,7 @@ def test_fase6():
     test("Modulo forecast importabile", import_forecast)
 
     def import_self_consumption():
-        from solarnet import self_consumption
+        from corna_monitoring import self_consumption
         assert hasattr(self_consumption, "SelfConsumptionAnalyzer")
         sc = self_consumption.SelfConsumptionAnalyzer.__new__(
             self_consumption.SelfConsumptionAnalyzer
@@ -479,7 +479,7 @@ def test_fase6():
     test("Modulo self_consumption importabile", import_self_consumption)
 
     def import_iec104():
-        from solarnet import iec104
+        from corna_monitoring import iec104
         assert hasattr(iec104, "IEC104Server")
         assert hasattr(iec104, "PARAMETER_IOA_MAP")
         assert len(iec104.PARAMETER_IOA_MAP) > 10
@@ -495,8 +495,8 @@ def test_fase6():
     test("IEC 104 server placeholder funzionale", import_iec104)
 
     def test_forecast_init():
-        from solarnet.forecast import ProductionForecaster
-        from solarnet.storage import Storage
+        from corna_monitoring.forecast import ProductionForecaster
+        from corna_monitoring.storage import Storage
         storage = Storage()
         forecaster = ProductionForecaster(storage=storage)
         assert forecaster.trained is False
@@ -504,8 +504,8 @@ def test_fase6():
     test("ProductionForecaster: inizializzazione", test_forecast_init)
 
     def test_self_consumption_analysis():
-        from solarnet.self_consumption import SelfConsumptionAnalyzer
-        from solarnet.storage import Storage
+        from corna_monitoring.self_consumption import SelfConsumptionAnalyzer
+        from corna_monitoring.storage import Storage
         storage = Storage()
         sc = SelfConsumptionAnalyzer(storage=storage)
         result = sc.analyze(days=1)
@@ -521,7 +521,7 @@ def test_fase6():
 
 if __name__ == "__main__":
     print("\n" + "=" * 60)
-    print("  SOLARNET - TEST SUITE COMPLETA")
+    print("  corna_monitoring - TEST SUITE COMPLETA")
     print("=" * 60)
 
     test_fase1()

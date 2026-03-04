@@ -1,0 +1,22 @@
+[Unit]
+Description=Teledistacco SMS Responder (Huawei HiLink + Iono Pi)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+WorkingDirectory=/home/pi/pi_corna/A72/hilink
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 -u /home/pi/pi_corna/A72/teledistacco_sms_responder.py --config /home/pi/pi_corna/A72/hilink/teledistacco_config_hilink.yaml
+Restart=always
+RestartSec=3
+TimeoutStartSec=30
+TimeoutStopSec=20
+KillMode=control-group
+StandardOutput=append:/var/log/teledistacco-hilink.log
+StandardError=append:/var/log/teledistacco-hilink.log
+
+[Install]
+WantedBy=multi-user.target

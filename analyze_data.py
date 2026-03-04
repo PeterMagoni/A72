@@ -139,7 +139,7 @@ def analyze():
         ax6.set_ylim(0, 160)
         ax6.grid(True, linestyle='--', alpha=0.6)
 
-    plt.suptitle(f"Analisi Completa Impianto Solarnet - {datetime.now().strftime('%d/%m/%Y %H:%M')}", fontsize=20, fontweight='bold', y=0.95)
+    plt.suptitle(f"Analisi Completa Impianto corna_monitoring - {datetime.now().strftime('%d/%m/%Y %H:%M')}", fontsize=20, fontweight='bold', y=0.95)
     output_img = "analisi_performance_completa.png"
     plt.savefig(output_img, dpi=150, bbox_inches='tight')
     print(f"[*] Dashboard avanzata salvata: {output_img}")

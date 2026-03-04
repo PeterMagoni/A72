@@ -1,0 +1,111 @@
+pvlib non disponibile (No module named 'h5py') — digital twin in modalità degradata
+2026-02-07 14:57:00,926 [INFO] Caricamento dati: 2026-02-04 -> 2026-02-07
+2026-02-07 14:57:01,002 [INFO] SQLite: 20018 record caricati
+2026-02-07 14:57:04,859 [INFO] Weather JSON: 10680 record
+2026-02-07 14:57:09,342 [INFO] Strings JSON: 343712 record
+2026-02-07 14:57:09,486 [INFO] Dati caricati: DB=20018 righe, Weather=10680, Strings=343712
+2026-02-07 14:57:09,536 [INFO] Caricamento dati: 2026-01-31 -> 2026-02-07
+2026-02-07 14:57:09,664 [INFO] SQLite: 36458 record caricati
+2026-02-07 14:57:16,748 [INFO] Weather JSON: 18016 record
+2026-02-07 14:57:25,388 [INFO] Strings JSON: 579776 record
+2026-02-07 14:57:25,611 [INFO] Dati caricati: DB=36458 righe, Weather=18016, Strings=579776
+2026-02-07 14:57:25,635 [INFO] PR giornaliero calcolato per 2 inverter
+2026-02-07 14:57:25,663 [INFO] PR normalizzato (IEC 61724) calcolato
+2026-02-07 14:57:25,663 [WARNING] pvlib non disponibile — simulazione saltata
+2026-02-07 14:57:26,351 [WARNING] [Inverter_8] Squilibrio stringhe: 100.0%
+2026-02-07 14:57:26,376 [INFO] [Inverter_2] Perdite: {'thermal_pct': np.float64(2.21), 'clipping_pct': 0.0, 'inverter_eff_pct': np.float64(96468.71), 'inverter_loss_pct': np.float64(-96368.71)}
+2026-02-07 14:57:26,385 [INFO] [Inverter_8] Perdite: {'thermal_pct': np.float64(3.72), 'clipping_pct': 0.0, 'inverter_eff_pct': np.float64(97163.12), 'inverter_loss_pct': np.float64(-97063.12)}
+2026-02-07 14:57:26,386 [INFO] rdtools non installato, analisi degradazione saltata
+2026-02-07 14:57:26,386 [WARNING] matplotlib non disponibile — report grafico saltato
+2026-02-07 14:57:26,392 [INFO] KPI CSV esportato: test_reports\performance_kpi.csv
+2026-02-07 14:57:26,935 [WARNING] [test_modbus] Connessione fallita (tentativo 1/10), riprovo tra 4s
+2026-02-07 14:57:26,935 [WARNING] [test_modbus] Connessione fallita (tentativo 2/10), riprovo tra 8s
+
+============================================================
+  SOLARNET - TEST SUITE COMPLETA
+============================================================
+
+============================================================
+  FASE 1 - Igiene del Codice
+============================================================
+  [PASS] config.yaml esiste e contiene le sezioni
+  [PASS] .env e .env.example esistono
+  [PASS] requirements.txt contiene le dipendenze chiave
+  [PASS] .gitignore configurato correttamente
+
+============================================================
+  FASE 2 - Modularizzazione (package solarnet/)
+============================================================
+  [PASS] Package solarnet/ esiste
+  [PASS] solarnet.config: caricamento config.yaml + .env
+  [PASS] solarnet.logger_setup: modulo importabile
+  [PASS] solarnet.modbus_client: funzioni e metadata
+  [PASS] solarnet.mqtt_service: classe MQTTService
+  [PASS] solarnet.digital_twin: DigitalTwin funzionale
+  [PASS] solarnet.storage: Storage e mapping parametri
+  [PASS] solarnet.alerts: AlertManager con soglie da config
+  [PASS] solarnet.analytics: funzioni analisi batch
+  [PASS] solarnet.cli: entry point con argparse
+
+============================================================
+  FASE 3 - Analisi Avanzata (solar_performance.py)
+============================================================
+  [PASS] solar_performance.py esiste
+  [PASS] SolarPerformanceAnalyzer: classe con tutti i metodi
+  [PASS] Data loading da SQLite + JSON
+
+============================================================
+  SOLAR PERFORMANCE REPORT
+  Periodo: 2026-01-31 -> 2026-02-07
+============================================================
+
+  Record analizzati: 36458
+
+  [Inverter_2]
+    Picco potenza:  4096 W
+    Yield max day:  10.4 kWh
+
+  [Inverter_8]
+    Picco potenza:  31421 W
+    Yield max day:  97.1 kWh
+
+  --- PERFORMANCE RATIO ---
+    Inverter_2: media=72.6%, min=53.1%, max=97.6%
+    Inverter_8: media=126.2%, min=81.9%, max=152.9%
+
+  --- PERDITE ---
+    Inverter_2: {'thermal_pct': np.float64(2.21), 'clipping_pct': 0.0, 'inverter_eff_pct': np.float64(96468.71), 'inverter_loss_pct': np.float64(-96368.71)}
+    Inverter_8: {'thermal_pct': np.float64(3.72), 'clipping_pct': 0.0, 'inverter_eff_pct': np.float64(97163.12), 'inverter_loss_pct': np.float64(-97063.12)}
+
+============================================================
+  [PASS] Pipeline completa: dashboard + CSV
+
+============================================================
+  FASE 4 - Dashboard Web (FastAPI)
+============================================================
+  [PASS] Struttura solarnet/api/ esiste
+  [PASS] FastAPI app con tutti gli endpoint
+  [PASS] Dashboard HTML inline funzionale
+  [PASS] Endpoint API funzionali (live, kpi, alerts)
+
+============================================================
+  FASE 5 - Affidabilita e Operativita
+============================================================
+  [PASS] Modulo resilience importabile
+  [PASS] ConnectionManager: backoff esponenziale
+  [PASS] HealthMonitor: tracking uptime e health
+  [PASS] DataRotator: configurazione e run sicuro
+  [PASS] DatabaseBackup: backup SQLite funzionale
+
+============================================================
+  FASE 6 - Espansioni Future
+============================================================
+  [PASS] Modulo forecast importabile
+  [PASS] Modulo self_consumption importabile
+  [PASS] IEC 104 server placeholder funzionale
+  [PASS] ProductionForecaster: inizializzazione
+  [PASS] SelfConsumptionAnalyzer: analisi base
+
+============================================================
+  RISULTATI: 32 PASS, 0 FAIL, 0 SKIP
+============================================================

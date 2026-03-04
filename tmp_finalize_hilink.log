@@ -1,0 +1,56 @@
+
+===== STEP 1 =====
+cd ~/pi_corna/A72 ; sed -i 's/^modem_type:.*/modem_type: "hilink"/' teledistacco_config.yaml
+exit=0
+
+===== STEP 2 =====
+cd ~/pi_corna/A72 ; awk 'BEGIN{s=0} /^modem:/{s=1} s==1 && /^security:/{s=0} {if(s==1 && $1=="type:") $0="  type: \"hilink\""; print}' teledistacco_config.yaml > teledistacco_config.yaml.tmp && mv teledistacco_config.yaml.tmp teledistacco_config.yaml
+exit=0
+
+===== STEP 3 =====
+cd ~/pi_corna/A72 ; grep -n -E 'modem_type|^modem:|^  type:|^  url:' teledistacco_config.yaml | sed -n '1,30p'
+exit=0
+--- STDOUT ---
+5:modem_type: "hilink"
+12:modem:
+13:  type: "hilink"
+14:  url: "http://192.168.8.1"
+
+
+===== STEP 4 =====
+cd ~/pi_corna/A72 ; python3 -m py_compile teledistacco_sms_responder.py
+exit=0
+
+===== STEP 5 =====
+cd ~/pi_corna/A72 ; pkill -f teledistacco_sms_responder.py || true
+exit=-1
+
+===== STEP 6 =====
+cd ~/pi_corna/A72 ; python3 teledistacco_sms_responder.py --config teledistacco_config.yaml --prime
+exit=1
+--- STDERR ---
+Traceback (most recent call last):
+  File "/home/pi/pi_corna/A72/teledistacco_sms_responder.py", line 101, in <module>
+    class TeltonikaApi:
+  File "/home/pi/pi_corna/A72/teledistacco_sms_responder.py", line 108, in TeltonikaApi
+    send_timeout: float | None = None,
+TypeError: unsupported operand type(s) for |: 'type' and 'NoneType'
+
+
+===== STEP 7 =====
+cd ~/pi_corna/A72 ; nohup python3 -u teledistacco_sms_responder.py --config teledistacco_config.yaml > /tmp/teledistacco_hilink.log 2>&1 & sleep 2 ; pgrep -af teledistacco_sms_responder.py || true
+exit=0
+--- STDOUT ---
+2370 bash -c cd ~/pi_corna/A72 ; nohup python3 -u teledistacco_sms_responder.py --config teledistacco_config.yaml > /tmp/teledistacco_hilink.log 2>&1 & sleep 2 ; pgrep -af teledistacco_sms_responder.py || true
+2371 python3 -u teledistacco_sms_responder.py --config teledistacco_config.yaml
+
+
+===== STEP 8 =====
+cd ~/pi_corna/A72 ; sed -n '1,60p' /tmp/teledistacco_hilink.log
+exit=0
+
+===== STEP 9 =====
+raspi-gpio get 17
+exit=0
+--- STDOUT ---
+GPIO 17: level=0 fsel=0 func=INPUT

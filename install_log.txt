@@ -1,0 +1,5 @@
+Requirement already satisfied: pyyaml in c:\users\peter.cornasrl\documents\pi_corna\.venv\lib\site-packages (6.0.2)
+Requirement already satisfied: python-dotenv in c:\users\peter.cornasrl\documents\pi_corna\.venv\lib\site-packages (1.2.1)
+
+[notice] A new release of pip is available: 25.3 -> 26.0.1
+[notice] To update, run: c:\Users\peter.CORNASRL\Documents\pi_corna\.venv\Scripts\python.exe -m pip install --upgrade pip

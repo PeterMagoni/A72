@@ -1,0 +1,118 @@
+site:
+  pod_code: "IT001Eufficio"
+  plant_name: "Cliente Strato"
+
+# system: usato come alias moderno di modem_type/whitelist
+# modem_type a radice ha precedenza su system.modem_type
+system:
+  modem_type: "teltonika"        # teltonika = webhook HTTP ricezione + Modbus invio
+  whitelist:
+    - "+393427922612"
+
+modem_type: "teltonika"            # hilink | teltonika (webhook+modbus) | teltonika_modbus (Modbus R/W puro)
+
+security:
+  allowed_numbers:
+    - "+393427922612"
+    - "+39XXXXXXXXXX"
+
+# Configurazione root-level Teltonika (ha precedenza su modem.teltonika)
+teltonika:
+  # Campi HTTP/JSON-RPC (usati con send_strategy: jsonrpc)
+  url: "http://192.168.6.208"
+  username: ""
+  password: ""
+  timeout_seconds: 10
+  send_timeout_seconds: 30
+  send_strategy: "cgi"         # valori: cgi (CGI bridge→ubus, RACCOMANDATO) | jsonrpc | modbus
+  send_method: "post"
+  default_country_code: "39"
+  send_path: "/cgi-bin/sms_send"   # CGI bridge installato su router, bypassa gsmctl
+  number_field: "number"
+  text_field: "text"
+  jsonrpc_path: "/ubus"
+  jsonrpc_login_service: "session"
+  jsonrpc_login_method: "login"
+  jsonrpc_sms_service: "gsm.modem0"
+  jsonrpc_sms_method: "send_sms"
+  # Campi Modbus TCP (usati con send_strategy: modbus)
+  host: "192.168.6.208"
+  port: 502
+  device_id: 1
+  modbus_timeout: 10.0
+  # Registri custom per LETTURA SMS in arrivo (custom register block RUT240)
+  # Prerequisito: abilitare custom register block su WebUI RUT240
+  # Services > Modbus > Modbus TCP Server > Enable custom register block = ON
+  # First register number = 1025, Register count = 128
+  modbus_read:
+    flag_reg: 1025          # uint16: 1=nuovo SMS, 0=letto
+    phone_reg: 1026         # 10 reg (20 byte ASCII) — mittente E.164
+    text_reg: 1036          # 80 reg (160 byte ASCII) — corpo SMS
+    phone_words: 10
+    text_words: 80
+    timeout: 5.0
+
+modem:
+  type: "hilink"
+  url: "http://192.168.8.1"
+  timeout_seconds: 8
+  # teltonika nested mantenuto per retrocompatibilita
+  teltonika:
+    url: "http://192.168.6.208"
+    username: ""
+    password: ""
+    timeout_seconds: 10
+    send_timeout_seconds: 30
+    send_strategy: "cgi"
+    send_method: "post"
+    default_country_code: "39"
+    send_path: "/cgi-bin/sms_send"
+    number_field: "number"
+    text_field: "text"
+    host: "192.168.6.208"
+    port: 502
+    device_id: 1
+    modbus_timeout: 10.0
+
+hardware:
+  backend: "ionopi_gpio"
+  ionopi_gpio:
+    output_pin: 17
+    input_pin: 16
+    relay_active_high: true
+    input_pull: "down"
+  rtc:
+    enabled: true
+    i2c_bus: 1
+    i2c_address: "0x6f"
+  defaults:
+    input_i12: 0
+    output_out1: 0
+    feedback: 0
+
+sms:
+  commands:
+    distacco_pattern: "DISTACCO utenza {pod}"
+    ripristino_pattern: "RIPRISTINO utenza {pod}"
+    stato_pattern: "utenza {pod} stato Input - Output"
+    reset_pattern: "RESET utenza {pod}"
+  responses:
+    distacco: "Utenza {pod} distaccata - Input={input} - Output={output}"
+    ripristino: "Utenza {pod} ripristinata - Input={input} - Output={output}"
+    stato: "Utenza {pod} stato - Input={input} - Output={output}"
+    reset: "Utenza {pod} RESET OK - Input={input} - Output={output}"
+    unauthorized: "Numero non autorizzato"
+
+runtime:
+  state_file: "teledistacco_seen.json"
+  audit_jsonl: "teledistacco_audit.jsonl"
+  audit_csv: "teledistacco_audit.csv"
+  poll_seconds: 4
+  reply_delay_seconds: 10
+  duplicate_window_seconds: 30
+  state_read_delay_seconds: 2
+  webhook_host: "0.0.0.0"
+  webhook_port: 5000
+  webhook_path: "/sms/webhook"
+  webhook_token: ""
+  webhook_default_sender: "+393427922612"

@@ -1,0 +1,51 @@
+=== PYTHON PACKAGES ===
+flask OK
+yaml OK
+requests OK
+RPi.GPIO OK
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import pymodbus
+ModuleNotFoundError: No module named 'pymodbus'
+NO pymodbus
+
+=== PIP3 ===
+/usr/bin/pip3
+pip 25.1.1 from /usr/lib/python3/dist-packages/pip (python 3.13)
+
+=== APT PYTHON PKGS ===
+ii  python3-dill                         0.4.0-1                                  all          Serialize all of Python 3 (almost)
+ii  python3-flask                        3.1.1-1                                  all          micro web framework based on Werkzeug and Jinja2 - Python 3.x
+ii  python3-gpiozero                     2.0.1-0+rpt1+trixie                      all          Simple API for controlling devices attached to a Pi's GPIO pins
+ii  python3-lgpio                        0.2.2-1~rpt1+trixie                      armhf        Control GPIO pins via gpiochip devices - python3 bindings
+ii  python3-libgpiod                     2.2.1-2+rpi1                             armhf        Python bindings for libgpiod (Python 3)
+ii  python3-requests                     2.32.3+dfsg-5                            all          elegant and simple HTTP library for Python3, built for human beings
+ii  python3-rpi-lgpio                    0.6-0~rpt1+trixie                        all          Compatibility shim for lgpio emulating the RPi.GPIO API
+ii  python3-serial                       3.5-2                                    all          pyserial - module encapsulating access for the serial port
+ii  python3-yaml                         6.0.2-1+b1                               armhf        YAML parser and emitter for Python3
+
+=== GROUPS ===
+corna adm dialout cdrom sudo audio video plugdev games users netdev gpio i2c spi render input
+
+=== SERVICES ===
+  accounts-daemon.service      loaded active running Accounts Service
+  avahi-daemon.service         loaded active running Avahi mDNS/DNS-SD Stack
+  colord.service               loaded active running Manage, Install and Generate Color Profiles
+  cron.service                 loaded active running Regular background program processing daemon
+  cups-browsed.service         loaded active running Make remote CUPS printers available locally
+  cups.service                 loaded active running CUPS Scheduler
+  dbus.service                 loaded active running D-Bus System Message Bus
+  getty@tty1.service           loaded active running Getty on tty1
+  lightdm.service              loaded active running Light Display Manager
+  ModemManager.service         loaded active running Modem Manager
+  NetworkManager.service       loaded active running Network Manager
+  nfs-blkmap.service           loaded active running pNFS block layout mapping daemon
+  polkit.service               loaded active running Authorization Manager
+  rpcbind.service              loaded active running RPC bind portmap service
+  serial-getty@ttyAMA0.service loaded active running Serial Getty on ttyAMA0
+
+=== DISK ===
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/mmcblk0p2   15G  4.6G  9.0G  34% /
+
+=== DONE ===

@@ -1,5 +1,6 @@
 # Credenziali
 .env
+deploy/raspberry_access.local
 
 # Virtual environment
 .venv/

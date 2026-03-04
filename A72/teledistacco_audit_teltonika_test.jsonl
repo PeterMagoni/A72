@@ -1,0 +1,3 @@
+{"ts": "2026-03-02T13:25:01", "msg_index": 1001, "from_phone": "+393427922612", "from_norm": "3427922612", "content": "DISTACCO utenza IT001Eufficio", "result": "REPLIED_DISTACCO", "reply_text": "Utenza IT001Eufficio distaccata - Input=0 - Output=1"}
+{"ts": "2026-03-02T13:25:14", "msg_index": 1002, "from_phone": "+393427922612", "from_norm": "3427922612", "content": "utenza IT001Eufficio stato Input - Output", "result": "REPLIED_STATO", "reply_text": "Utenza IT001Eufficio stato - Input=0 - Output=1"}
+{"ts": "2026-03-02T13:25:51", "msg_index": 1003, "from_phone": "+393427922612", "from_norm": "3427922612", "content": "RIPRISTINO utenza IT001Eufficio", "result": "REPLIED_RIPRISTINO", "reply_text": "Utenza IT001Eufficio ripristinata - Input=0 - Output=0"}

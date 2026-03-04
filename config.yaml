@@ -1,10 +1,10 @@
 # ============================================
-# Solarnet Monitoring System - Configurazione
+# Corna Monitoring System - Configurazione
 # ============================================
 
 # Parametri Impianto
 plant:
-  name: "Solarnet Bergamo"
+  name: "Corna Monitoring Bergamo"
   latitude: 45.6983
   longitude: 9.6773
   altitude: 249
@@ -35,7 +35,7 @@ mqtt:
   enabled: true
   broker: "127.0.0.1"
   port: 1883
-  topic_base: "solarnet/telemetry"
+  topic_base: "corna_monitoring/telemetry"
   embedded_broker: true
 
 # CCI (Controllore Centrale Impianto - Selta)

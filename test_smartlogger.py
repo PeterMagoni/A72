@@ -43,7 +43,7 @@ DB_NAME = "solar_monitor.db"
 # MQTT Config
 MQTT_BROKER = "127.0.0.1"    # Loopback se il broker è interno
 MQTT_PORT = 1883             # Porta standard MQTT
-MQTT_TOPIC_BASE = "solarnet/telemetry"
+MQTT_TOPIC_BASE = "corna_monitoring/telemetry"
 MQTT_ENABLED = True
 MQTT_EMBEDDED_BROKER = True 
 
@@ -470,7 +470,7 @@ class ProInverterMonitor:
                 theo_sum = day_df['expected_p'].sum()
                 pr = (real_sum / theo_sum * 100) if theo_sum > 0 else 0
                 
-                msg = f"📊 *Report Giornaliero Solarnet*\nResa Reale: {real_sum/1000/12:.1f} kWh (stimati)\nEfficienza Media (PR): {pr:.1f}%"
+                msg = f"📊 *Report Giornaliero corna_monitoring*\nResa Reale: {real_sum/1000/12:.1f} kWh (stimati)\nEfficienza Media (PR): {pr:.1f}%"
                 self.send_whatsapp(msg)
                 print("[*] Report giornaliero inviato con successo.")
         except Exception as e:
@@ -902,7 +902,7 @@ def main() -> int:
     seen = set()
     device_ids = [d for d in device_ids if (d not in seen and not seen.add(d))]
 
-    print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] SolarNet Monitor Starting")
+    print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] corna_monitoring Monitor Starting")
     print(f"- Target: {host}:502")
     print(f"- IDs: {device_ids}")
 

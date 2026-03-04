@@ -2588,7 +2588,7 @@ class SolarPerformanceAnalyzer:
             return
 
         try:
-            from solarnet.alerts import AlertManager
+            from corna_monitoring.alerts import AlertManager
             alert_mgr = AlertManager()
 
             # Load baseline from previous report if exists

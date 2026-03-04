@@ -14,7 +14,7 @@ Solar energy monitoring system for Huawei SmartLogger 3000A photovoltaic install
   - Device 2: Inverter 1 (SUN2000-8KTL) — 2 stringhe attive su 8 (PV1, PV2)
   - Device 8: Inverter 2 (SUN2000-36KTL) — 5 stringhe attive su 8 (PV1,3,4,6,7); PV2,PV5,PV8 disconnesse
 - **Northbound**: Embedded MQTT broker (localhost:1883)
-  - Publishes to `solarnet/telemetry/#`
+  - Publishes to `corna_monitoring/telemetry/#`
   - Subscribes to `Selta/#` (CCI controller, SeltaFormat JSON)
 - **Storage**: SQLite (`solar_monitor.db`), Excel, JSON snapshots in `letture/`
 - **Weather**: Open-Meteo API (GHI_Irradiance, Ambient_Temp)
@@ -28,8 +28,8 @@ Solar energy monitoring system for Huawei SmartLogger 3000A photovoltaic install
 | `test_smartlogger.py` | Main monitoring app. Modbus polling, MQTT, digital twin, alerts | ~983 |
 | `solar_performance.py` | Advanced analysis: pvlib, pvanalytics, PR robusto (30-step pipeline) | ~2900 |
 | `test_all_phases.py` | Test suite (33 tests, 6 fasi) | ~470 |
-| `solarnet/` | Modular package: config, modbus, mqtt, storage, alerts, analytics, api, resilience | 14 modules |
-| `solarnet/api/main.py` | FastAPI dashboard with WebSocket, Chart.js | |
+| `corna_monitoring/` | Modular package: config, modbus, mqtt, storage, alerts, analytics, api, resilience | 14 modules |
+| `corna_monitoring/api/main.py` | FastAPI dashboard with WebSocket, Chart.js | |
 | `analyze_data.py` | Data analysis and chart generation from Excel exports | |
 | `mqtt_logger.py` | MQTT message archiver (runs as daemon) | |
 | `solar_monitor.db` | SQLite database (table: `power_logs`, ~50k records) | |
@@ -224,7 +224,7 @@ python test_all_phases.py
 | Fase | N Test | Descrizione |
 |------|--------|-------------|
 | 1 | 4 | Igiene codice (config.yaml, .env, requirements.txt, .gitignore) |
-| 2 | 10 | Modularizzazione (package solarnet/, 14 moduli) |
+| 2 | 10 | Modularizzazione (package corna_monitoring/, 14 moduli) |
 | 3 | 4 | Analisi avanzata (solar_performance.py, 30 step + PR robusto) |
 | 4 | 4 | Dashboard web (FastAPI, WebSocket, Chart.js) |
 | 5 | 4 | Affidabilita (resilience, backoff, health monitor, backup) |

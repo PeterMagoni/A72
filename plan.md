@@ -234,10 +234,12 @@ python -m solarnet.api.main    # http://localhost:8000
 - Efficienza inverter anomala nei dati (power_dc probabilmente non corretto)
 
 ### Da Fare
-- [ ] Inizializzare repository Git e primo commit
+- [x] Inizializzare repository Git e primo commit
 - [ ] Installare MSVC Build Tools per abilitare pvlib/matplotlib completi
-- [ ] Configurare Windows Service per esecuzione continua
+- [ ] Configurare Windows Service per esecuzione continua (script `setup_windows_service.ps1` pronto)
 - [ ] Verificare fisicamente Stringa 2 dell'Inverter 8
+- [x] Migliorare acquisizione meteo (DNI/DHI) per POA accurato
+- [x] Filtro elevazione solare (>15°) per regressione kWp robusta
 
 ---
 

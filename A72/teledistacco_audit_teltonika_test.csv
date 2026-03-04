@@ -1,0 +1,4 @@
+ts,msg_index,from_phone,from_norm,content,result,reply_text
+2026-03-02T13:25:01,1001,+393427922612,3427922612,DISTACCO utenza IT001Eufficio,REPLIED_DISTACCO,Utenza IT001Eufficio distaccata - Input=0 - Output=1
+2026-03-02T13:25:14,1002,+393427922612,3427922612,utenza IT001Eufficio stato Input - Output,REPLIED_STATO,Utenza IT001Eufficio stato - Input=0 - Output=1
+2026-03-02T13:25:51,1003,+393427922612,3427922612,RIPRISTINO utenza IT001Eufficio,REPLIED_RIPRISTINO,Utenza IT001Eufficio ripristinata - Input=0 - Output=0

@@ -1,0 +1,34 @@
+
+===== CMD 1 =====
+python3 -c "import importlib.util; print('flask_before=', bool(importlib.util.find_spec('flask')))"
+exit=0
+--- STDOUT ---
+flask_before= False
+
+
+===== CMD 2 =====
+python3 -m pip install --user flask
+EXCEPTION: 
+Traceback (most recent call last):
+  File "C:\Users\peter.CORNASRL\AppData\Roaming\Python\Python312\site-packages\paramiko\channel.py", line 697, in recv
+    out = self.in_buffer.read(nbytes, self.timeout)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\peter.CORNASRL\AppData\Roaming\Python\Python312\site-packages\paramiko\buffered_pipe.py", line 154, in read
+    raise PipeTimeout()
+paramiko.buffered_pipe.PipeTimeout
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\peter.CORNASRL\Documents\pi_corna\tmp_remote_actions.py", line 33, in <module>
+    out = stdout.read().decode("utf-8", "replace")
+          ^^^^^^^^^^^^^
+  File "C:\Users\peter.CORNASRL\AppData\Roaming\Python\Python312\site-packages\paramiko\file.py", line 184, in read
+    new_data = self._read(self._DEFAULT_BUFSIZE)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\peter.CORNASRL\AppData\Roaming\Python\Python312\site-packages\paramiko\channel.py", line 1359, in _read
+    return self.channel.recv(size)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\peter.CORNASRL\AppData\Roaming\Python\Python312\site-packages\paramiko\channel.py", line 699, in recv
+    raise socket.timeout()
+TimeoutError

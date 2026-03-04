@@ -7,7 +7,7 @@ import time
 # --- CONFIGURAZIONE ---
 BROKER_IP = "192.168.6.77"  # IP del Broker (o 127.0.0.1 se gira lo script principale)
 PORT = 1883
-TOPICS = ["Selta/#", "solarnet/telemetry/#"] # Topic da monitorare
+TOPICS = ["Selta/#", "corna_monitoring/telemetry/#"] # Topic da monitorare
 OUTPUT_DIR = "letture"
 USER = "zac"
 PASS = "zac"
