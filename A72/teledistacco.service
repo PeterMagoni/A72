@@ -1,0 +1,29 @@
+[Unit]
+Description=Teledistacco SMS Responder
+After=network.target
+StartLimitInterval=60
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=corna
+WorkingDirectory=/home/corna/teledistacco
+ExecStart=/usr/bin/python3 /home/corna/teledistacco/teledistacco_sms_responder_FIXED.py --config teledistacco_config.yaml
+Restart=on-failure
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=teledistacco
+Environment="PYTHONUNBUFFERED=1"
+
+# Risorse limite
+MemoryLimit=512M
+CPUQuota=50%
+TimeoutStopSec=30
+
+# Logging
+StandardOutput=append:/home/corna/teledistacco/teledistacco.log
+StandardError=append:/home/corna/teledistacco/teledistacco_err.log
+
+[Install]
+WantedBy=multi-user.target

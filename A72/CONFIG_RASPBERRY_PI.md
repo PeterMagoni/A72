@@ -752,3 +752,192 @@ Directory:   /home/pi/teledistacco/
 - [ ] Aggiorna URL di forward sul Teltonika con il nuovo IP
 - [ ] Invia SMS di test dal telefono: `utenza XXXXX stato Input - Output`
 - [ ] Verifica risposta SMS ricevuta sul telefono
+
+---
+
+## 15. Log Comandi Eseguiti — A72-5 (4 Marzo 2026)
+
+Sessione completa dei comandi eseguiti sul Pi A72-5 (192.168.6.209) per riferimento
+su future installazioni. L'ordine rispecchia la sequenza reale di configurazione.
+
+### 15.1 Flash SD e primo accesso
+
+```
+Raspberry Pi Imager:
+  OS:       Raspberry Pi OS Lite (Trixie, Debian 13, 32-bit)
+  Hostname: A72-5
+  SSH:      abilitato (password)
+  Username: corna
+  Password: corna
+  Locale:   Europe/Rome, keyboard it
+```
+
+### 15.2 Copia file dal PC (eseguito da PowerShell Windows)
+
+```powershell
+# Dalla directory del progetto sul PC
+cd C:\Users\peter.CORNASRL\Documents\pi_corna
+
+# Copia script e config sul Pi (primo accesso, accettare fingerprint)
+scp A72\teledistacco_sms_responder.py corna@a72-5.local:/home/corna/
+scp A72\teledistacco_config.yaml corna@a72-5.local:/home/corna/
+```
+
+### 15.3 Primo SSH al Pi
+
+```bash
+ssh corna@a72-5.local
+# Password: corna
+# IP assegnato via DHCP: 192.168.6.124
+```
+
+### 15.4 Organizzazione file
+
+```bash
+mkdir -p /home/corna/teledistacco
+mv /home/corna/teledistacco_sms_responder.py /home/corna/teledistacco/
+mv /home/corna/teledistacco_config.yaml /home/corna/teledistacco/
+cd /home/corna/teledistacco
+```
+
+### 15.5 Installazione dipendenze
+
+```bash
+sudo apt-get update
+sudo apt-get install -y python3-yaml python3-flask python3-requests python3-serial
+```
+
+### 15.6 Verifica import Python
+
+```bash
+python3 --version
+# Python 3.13.5
+
+python3 -c "import yaml, flask, requests; print('OK')"
+# OK
+
+# Verifica anche come root (il servizio systemd gira come root)
+sudo python3 -c "import yaml, flask, requests; print('OK')"
+# OK
+```
+
+### 15.7 Configurazione IP statico
+
+```bash
+# Verifica IP attuale
+ip addr show eth0 | grep inet
+# inet 192.168.6.124/24
+
+# Verifica nome connessione
+nmcli con show
+
+# Imposta IP statico 192.168.6.209
+sudo nmcli con mod "Wired connection 1" \
+  ipv4.method manual \
+  ipv4.addresses 192.168.6.209/24 \
+  ipv4.gateway 192.168.6.1 \
+  ipv4.dns 8.8.8.8
+
+# Applica (ATTENZIONE: la sessione SSH si disconnette!)
+sudo nmcli con down "Wired connection 1"; sudo nmcli con up "Wired connection 1"
+
+# Ricollegarsi dal PC:
+ssh corna@192.168.6.209
+
+# Verifica nuovo IP
+ip addr show eth0 | grep inet
+# inet 192.168.6.209/24
+```
+
+### 15.8 Abilitazione I2C e SPI (per Iono Pi)
+
+```bash
+sudo raspi-config nonint do_i2c 0    # Abilita I2C
+sudo raspi-config nonint do_spi 0    # Abilita SPI
+
+# Installa tool diagnostica
+sudo apt-get install -y i2c-tools python3-smbus2
+
+# Reboot per attivare
+sudo reboot
+```
+
+### 15.9 Verifica hardware dopo reboot
+
+```bash
+ssh corna@192.168.6.209
+
+# I2C attivo
+ls /dev/i2c*
+# /dev/i2c-1  /dev/i2c-2
+
+# Scansione I2C (vuota perché Iono Pi non ancora montata)
+sudo i2cdetect -y 1
+# Griglia vuota (tutti --)
+
+# GPIO accessibile
+ls /dev/gpiomem
+# /dev/gpiomem
+```
+
+### 15.10 Creazione servizio systemd
+
+```bash
+sudo tee /etc/systemd/system/teledistacco.service > /dev/null << 'EOF'
+[Unit]
+Description=Teledistacco SMS Responder (Teltonika CGI)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/home/corna/teledistacco
+ExecStart=/usr/bin/python3 /home/corna/teledistacco/teledistacco_sms_responder.py --config /home/corna/teledistacco/teledistacco_config.yaml
+Restart=on-failure
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+sudo systemctl daemon-reload
+sudo systemctl enable teledistacco.service
+sudo systemctl start teledistacco.service
+```
+
+### 15.11 Verifica servizio
+
+```bash
+sudo systemctl status teledistacco.service
+# Deve essere: active (running)
+
+ss -tlnp | grep 5000
+# LISTEN sulla porta 5000
+
+sudo journalctl -u teledistacco.service --no-pager -n 20
+```
+
+### 15.12 Riepilogo stato finale A72-5
+
+```
+Hostname:     A72-5
+OS:           Raspbian Trixie (Debian 13)
+Python:       3.13.5
+Arch:         armv6l (Pi Zero)
+IP statico:   192.168.6.209/24
+Gateway:      192.168.6.1
+DNS:          8.8.8.8
+Username:     corna
+Password:     corna
+I2C:          abilitato (/dev/i2c-1, /dev/i2c-2)
+SPI:          abilitato
+GPIO:         accessibile (/dev/gpiomem)
+Iono Pi:      non ancora montata
+Directory:    /home/corna/teledistacco/
+Servizio:     teledistacco.service (da avviare dopo deploy completo)
+Router:       Teltonika RUT240 @ 192.168.6.208
+```
