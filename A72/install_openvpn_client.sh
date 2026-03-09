@@ -29,8 +29,8 @@ if [[ -n "${VPN_USER}" && -n "${VPN_PASS}" ]]; then
   chmod 600 "${CREDS_PATH}"
   chown root:root "${CREDS_PATH}"
 
-  if grep -qE '^auth-user-pass(\s+.+)?$' "${OVPN_TARGET}"; then
-    sed -i 's#^auth-user-pass\(\s\+.*\)\?$#auth-user-pass /etc/openvpn/client/creds.txt#' "${OVPN_TARGET}"
+  if grep -qE '^auth-user-pass( .*)?$' "${OVPN_TARGET}"; then
+    sed -i -E 's#^auth-user-pass( .*)?$#auth-user-pass /etc/openvpn/client/creds.txt#' "${OVPN_TARGET}"
   else
     echo "auth-user-pass /etc/openvpn/client/creds.txt" >> "${OVPN_TARGET}"
   fi
