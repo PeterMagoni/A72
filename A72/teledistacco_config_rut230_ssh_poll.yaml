@@ -1,0 +1,61 @@
+site:
+  pod_code: "IT001Eufficio"
+  plant_name: "RUT230 Local Test"
+
+modem_type: "teltonika"
+
+security:
+  allowed_numbers:
+    - "+393427922612"
+
+hardware:
+  backend: "ionopi_gpio"
+  ionopi_gpio:
+    output_pin: 17
+    input_pin: 16
+    relay_active_high: true
+
+sms:
+  commands:
+    distacco_pattern: "DISTACCO utenza {pod}"
+    ripristino_pattern: "RIPRISTINO utenza {pod}"
+    stato_pattern: "utenza {pod} stato Input - Output"
+    reset_pattern: "RESET utenza {pod}"
+  responses:
+    distacco: "Utenza {pod} distaccata - Input={input} - Output={output}"
+    ripristino: "Utenza {pod} ripristinata - Input={input} - Output={output}"
+    stato: "Utenza {pod} stato - Input={input} - Output={output}"
+    reset: "Utenza {pod} RESET OK - Input={input} - Output={output}"
+    unauthorized: "Numero non autorizzato"
+
+teltonika:
+  # Router RUT230
+  host: "192.168.6.208"
+  url: "http://192.168.6.208"
+
+  # Polling SMS via SSH (ingresso)
+  ssh_host: "192.168.6.208"
+  ssh_port: 22
+  ssh_username: "root"
+  ssh_password: "Corna2025"
+  ssh_timeout_seconds: 12
+  ssh_command_timeout_seconds: 35
+
+  # Invio risposta SMS (uscita)
+  send_strategy: "cgi"
+  send_method: "post"
+  send_path: "/cgi-bin/sms_api"
+  number_field: "number"
+  text_field: "text"
+  default_country_code: "39"
+  timeout_seconds: 8
+  send_timeout_seconds: 25
+
+runtime:
+  poll_seconds: 5
+  reply_delay_seconds: 0
+  state_read_delay_seconds: 0.5
+  state_file: "teledistacco_seen_rut230_ssh_poll.json"
+  audit_jsonl: "teledistacco_audit_rut230_ssh_poll.jsonl"
+  audit_csv: "teledistacco_audit_rut230_ssh_poll.csv"
+  ssh_poll_ack_delete: true
