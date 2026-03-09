@@ -1,0 +1,22 @@
+# Dipendenze teledistacco_sms_responder_FIXED
+
+# Web framework
+Flask==2.3.3
+Werkzeug==2.3.7
+
+# Modbus protocol
+pymodbus>=3.0.0
+
+# Configuration
+PyYAML==6.0
+
+# HTTP requests
+requests==2.31.0
+paramiko>=3.4.0
+
+# Optional: Production WSGI server
+# Gunicorn==21.2.0  # Per deploy a produzione (opzionale)
+# uWSGI==2.0.22     # Alternativa (opzionale)
+
+# Raspberry Pi GPIO (se non installato)
+# RPi.GPIO==0.7.0

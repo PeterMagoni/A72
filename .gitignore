@@ -2,6 +2,9 @@
 .env
 deploy/raspberry_access.local
 
+# VPN certificates and keys (sensitive)
+A72/OPEN_VPN/
+
 # Virtual environment
 .venv/
 

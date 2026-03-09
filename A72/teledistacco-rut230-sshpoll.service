@@ -1,0 +1,18 @@
+[Unit]
+Description=Teledistacco RUT230 SSH Poll
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=corna
+WorkingDirectory=/home/corna/teledistacco
+ExecStart=/usr/bin/python3 /home/corna/teledistacco/teledistacco_sms_responder_FIXED.py --config /home/corna/teledistacco/teledistacco_config_rut230_ssh_poll.yaml
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+StandardOutput=append:/home/corna/teledistacco/teledistacco_rut230_sshpoll.log
+StandardError=append:/home/corna/teledistacco/teledistacco_rut230_sshpoll.err.log
+
+[Install]
+WantedBy=multi-user.target
