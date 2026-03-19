@@ -1,0 +1,132 @@
+╔═══════════════════════════════════════════════════════════════════════════╗
+║                                                                           ║
+║  ✅ FIX APPLICATO — Setup RUT230 pronto per esecuzione                   ║
+║                                                                           ║
+║  Problema: modem_type "teltonika_ssh_poll" non supportato dal codice     ║
+║  Soluzione: Cambiato a "teltonika" (webhook mode) — corretto! ✓         ║
+║                                                                           ║
+╚═══════════════════════════════════════════════════════════════════════════╝
+
+📌 COSA ERA SBAGLIATO:
+
+File: teledistacco_config_rut230_ssh_poll.yaml
+  ❌ modem_type: "teltonika_ssh_poll"  ← NON SUPPORTATO dal codice
+
+Il codice teledistacco_sms_responder.py supporta solo:
+  ✅ "hilink"           — HiLink polling
+  ✅ "teltonika"        — Teltonika webhook (RICEZIONE POST dal router)
+  ✅ "teltonika_modbus" — Teltonika Modbus TCP
+
+───────────────────────────────────────────────────────────────────────────
+
+🔧 COSA È STATO FIXATO:
+
+File: teledistacco_config_rut230_ssh_poll.yaml
+  ✅ modem_type: "teltonika"  ← CORRECTO! (webhook mode)
+
+Questa è la MODALITÀ CORRETTA per RUT230:
+  1. Il router riceve SMS dalla rete GSM
+  2. Il router invia HTTP POST al Raspberry (webhook)
+  3. Il Raspberry elabora il comando e risponde via HTTP
+  4. Il router invia la risposta SMS al telefono
+
+───────────────────────────────────────────────────────────────────────────
+
+🚀 PROCEDI COSÌ:
+
+1️⃣  Reclona il file di setup (è stato corretto sul PC)
+   scp SETUP_SERIAL_RUT230_POLLING.sh corna@192.168.6.209:/home/corna/
+
+2️⃣  Esegui il setup:
+   ssh corna@192.168.6.209
+   bash SETUP_SERIAL_RUT230_POLLING.sh 192.168.6.209 corna 192.168.6.208
+
+3️⃣  Attendi il completamento
+   Output atteso: "✅ SETUP COMPLETATO"
+
+4️⃣  Configura SMS Gateway sul router RUT230 WebUI:
+   - http://192.168.6.208:8080
+   - Services > SMS Gateway > Forward to HTTP
+   - URL: http://192.168.6.209:5000/sms/webhook
+   - Method: POST
+   - [Enable/Save]
+
+5️⃣  Test SMS dal telefono:
+   - Invia: "utenza IT001Eufficio stato Input - Output"
+   - Attendi risposta entro 15-20 secondi
+
+───────────────────────────────────────────────────────────────────────────
+
+📊 ARCHITETTURA CORRETTA (webhook):
+
+┌─ TELEFONO
+│  SMS ricevuto
+│
+├─ RETE GSM/LTE
+│
+└─ TELTONIKA RUT230 (192.168.6.208)
+    │
+    ├─ SMS ricevuto
+    │
+    └─ HTTP POST http://192.168.6.209:5000/sms/webhook
+        │
+        ├─ RASPBERRY PI (192.168.6.209)
+        │
+        ├─ Flask riceve webhook
+        │
+        ├─ Elabora comando (GPIO)
+        │
+        ├─ Prepara risposta
+        │
+        └─ HTTP POST verso router
+            │
+            ├─ CGI bridge /cgi-bin/sms_send
+            │
+            └─ gsmctl -S -s "+39... testo"
+                │
+                └─ SMS inviato al telefono
+
+───────────────────────────────────────────────────────────────────────────
+
+✅ COSA È STATO CORRETTO:
+
+✓ File config teledistacco_config_rut230_ssh_poll.yaml
+  - modem_type: "teltonika" ← CORRETTO
+
+✓ Nessun'altra modifica necessaria
+  - Lo script setup è già corretto
+  - Il codice teledistacco_sms_responder.py supporta "teltonika"
+  - Tutto è pronto per partire!
+
+───────────────────────────────────────────────────────────────────────────
+
+💡 NOTA SULLA "SSH POLL":
+
+Il nome del file "teledistacco-rut230-sshpoll.service" è fuorviante.
+Il nome "sshpoll" viene dal setup temporaneo, ma IN REALTÀ:
+
+  ❌ NON fa polling via SSH
+  ✅ RICEVE webhook POST dal router (webhook mode)
+
+Se vogliamo essere precisi, il servizio dovrebbe chiamarsi:
+  "teledistacco-rut230-webhook.service"
+
+Ma il nome è solo una convenzione, la funzionalità è corretta.
+
+───────────────────────────────────────────────────────────────────────────
+
+📞 COMANDI DOPO IL SETUP:
+
+Monitora i log:
+  $ ssh corna@192.168.6.209 'sudo journalctl -u teledistacco-rut230-sshpoll.service -f'
+
+Stato servizio:
+  $ ssh corna@192.168.6.209 'sudo systemctl status teledistacco-rut230-sshpoll.service'
+
+Test webhook manuale:
+  $ curl -X POST http://192.168.6.209:5000/sms/webhook \
+    -d "number=%2B393427922612&text=utenza%20IT001Eufficio%20stato"
+
+───────────────────────────────────────────────────────────────────────────
+
+✨ TUTTO È PRONTO — INIZIA IL SETUP!

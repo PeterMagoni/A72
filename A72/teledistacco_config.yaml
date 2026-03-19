@@ -1,20 +1,29 @@
 site:
-  pod_code: "IT001Eufficio"
+  pod_code: "IT001E11155163"
   plant_name: "Cliente Strato"
 
 # system: usato come alias moderno di modem_type/whitelist
 # modem_type a radice ha precedenza su system.modem_type
 system:
-  modem_type: "teltonika"        # teltonika = webhook HTTP ricezione + Modbus invio
+  modem_type: "hilink"
   whitelist:
     - "+393427922612"
+    - "+393202041600"
+    - "+393401298657"
+    - "+393202041592"
+    - "+393202041593"
+    - "+393202041594"
 
-modem_type: "teltonika"            # hilink | teltonika (webhook+modbus) | teltonika_modbus (Modbus R/W puro)
+modem_type: "hilink"            # hilink | teltonika (webhook+modbus) | teltonika_modbus (Modbus R/W puro)
 
 security:
   allowed_numbers:
     - "+393427922612"
-    - "+39XXXXXXXXXX"
+    - "+393202041600"
+    - "+393401298657"
+    - "+393202041592"
+    - "+393202041593"
+    - "+393202041594"
 
 # Configurazione root-level Teltonika (ha precedenza su modem.teltonika)
 teltonika:
@@ -115,4 +124,4 @@ runtime:
   webhook_port: 5000
   webhook_path: "/sms/webhook"
   webhook_token: ""
-  webhook_default_sender: "+393427922612"
+  webhook_default_sender: "+393202041600"
